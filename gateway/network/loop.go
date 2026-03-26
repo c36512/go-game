@@ -18,7 +18,7 @@ func (s *ClientSession) readLoop() {
 		}
 
 		if !s.AllowRequest() {
-			logger.Infof("RateLimter Deny:ip=%v, UserID=%v", s.Conn.RemoteAddr(), s.GetUserIdInt64())
+			logger.Infof("RateLimter Deny:ip=%v, UserID=%v", s.Conn.RemoteAddr(), s.GetUserId())
 			return
 		}
 
@@ -49,12 +49,12 @@ func (s *ClientSession) dispatchLoop() {
 				return
 			}
 
-			workerChan <- func() {
+			PutJob(func() {
 				if dispatchFunc == nil {
 					return
 				}
 				dispatchFunc(s, pkt)
-			}
+			})
 		}
 	}
 }

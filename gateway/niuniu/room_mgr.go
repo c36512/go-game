@@ -14,12 +14,15 @@
 package niuniu
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"sync"
 	"time"
 
+	"github.com/liangdas/mqantserver/gateway/common"
 	"github.com/liangdas/mqantserver/gateway/network"
+	roomim "github.com/liangdas/mqantserver/gateway/niuniu/room/im"
 	"github.com/liangdas/mqantserver/internal/logger"
 	"github.com/liangdas/mqantserver/internal/model"
 	"github.com/liangdas/mqantserver/protocol/pb"
@@ -101,30 +104,32 @@ func (mgr *RoomManager) create(pkt *network.SessionPacket) {
 		return
 	}
 
+	logger.Infof("CreateRoomReq:%v", common.ProtoToJson(&req))
+
 	rsp := &pb.CreateRoomRsp{
 		Result: 0,
 	}
 
 	for {
-		if req.RoomId == "" {
-			req.RoomId = utils.RandUpperAlphaNum(10)
-			if req.RoomId == "" {
+		roomId := req.RoomId
+		if roomId == "" {
+			roomId = utils.RandUpperAlphaNum(10)
+			if roomId == "" {
 				continue
 			}
 		}
 
-		if req.Config.RoomLast == 0 {
-			req.Config.RoomLast = 60
-		}
+		req.Config.RoomLast = 24 * 60000
 
-		db := NiuNiuDB.Model(&model.NiuNiuRoomInfo{}).Debug()
+		db := common.DBMap["niuniu"].Model(&model.NiuNiuRoomInfo{})
 		roomInfo := &model.NiuNiuRoomInfo{
-			RoomID:    req.RoomId,
+			RoomID:    roomId,
+			Name:      req.Name,
 			Round:     0,
-			Config:    protoToJson(req.Config),
+			Config:    common.ProtoToJson(req.Config),
 			CreatedAt: time.Now(),
 			Status:    ROOM_STATUS_STOP,
-			EndAt:     time.Now().Add(time.Duration(req.Config.RoomLast) * time.Hour),
+			EndAt:     time.Now().Add(time.Duration(req.Config.RoomLast) * time.Minute),
 		}
 
 		err := db.Create(roomInfo).Error
@@ -136,14 +141,38 @@ func (mgr *RoomManager) create(pkt *network.SessionPacket) {
 			continue
 		}
 
-		_, e := mgr.CreateNiuNiuRoom(req.RoomId, req.Config)
+		// 开启语音房时，先去 NewPlatform 创建语音房并写入 Redis 映射。
+		if req.Config.EnableVoice {
+			err = roomim.SetupRoom(
+				context.Background(),
+				roomId,
+				pkt.Session.GetUserId(),
+				req.Config.RoomLast,
+			)
+			if err != nil {
+				// 语音房创建失败时，回滚刚写入的房间记录，避免业务房和语音房状态不一致。
+				logger.Errorf("roomim.SetupRoom failed, roomId=%v, uid=%v, err=%v", roomId, pkt.Session.GetUserId(), err)
+				_ = db.Delete(roomInfo).Error
+				rsp.Result = 2
+				break
+			}
+		}
+
+		room, e := mgr.CreateNiuNiuRoom(roomId, req.Config)
 		if e != nil {
 			logger.Errorf("CreateNiuNiuRoom Failed, err=%v", e)
+			if req.Config.EnableVoice {
+				// 牛牛房创建失败时，也要把前面写入的 IM 映射清掉。
+				if err := roomim.CleanupRoom(context.Background(), roomId); err != nil {
+					logger.Errorf("roomim.CleanupRoom failed, roomId=%v, err=%v", roomId, err)
+				}
+			}
 			rsp.Result = 2
 			break
 		}
 
-		rsp.RoomId = req.RoomId
+		room.CreateRoomInRedis()
+		rsp.RoomId = roomId
 		break
 	}
 
@@ -183,7 +212,7 @@ func (mgr *RoomManager) GetRoomByID(roomId string) *NiuNiuRoom {
 	mgr.lock.RUnlock()
 
 	roomInfo := model.NiuNiuRoomInfo{}
-	db := NiuNiuDB.Model(&model.NiuNiuRoomInfo{}).Debug()
+	db := common.DBMap["niuniu"].Model(&model.NiuNiuRoomInfo{})
 	db = db.Where("RoomID = ?", roomId)
 	err := db.Scan(&roomInfo).Error
 	if err != nil {
@@ -195,8 +224,8 @@ func (mgr *RoomManager) GetRoomByID(roomId string) *NiuNiuRoom {
 	}
 
 	config := &pb.GameConfig{}
-	jsonToProto([]byte(roomInfo.Config), config)
-	if time.Now().After(roomInfo.CreatedAt.Add(time.Hour * time.Duration(config.RoomLast))) {
+	common.JsonToProto([]byte(roomInfo.Config), config)
+	if time.Now().After(roomInfo.EndAt) {
 		return nil
 	}
 
@@ -204,13 +233,16 @@ func (mgr *RoomManager) GetRoomByID(roomId string) *NiuNiuRoom {
 	if err != nil {
 		return nil
 	}
+	expressions, err := common.GetExpressionList(roomInfo.ClubId)
+	room.Expressions = expressions
+	room.name = roomInfo.Name
 	room.round = roomInfo.Round
+	room.createTime = roomInfo.CreatedAt
 
-	enterPlayer := make([]int64, 0)
+	enterPlayer := make([]*model.BasePlayer, 0)
 	json.Unmarshal([]byte(roomInfo.EnterPlayer), &enterPlayer)
-	for _, uid := range enterPlayer {
-		room.enterPlayer[uid] = struct{}{}
-	}
+	room.enterPlayer = enterPlayer
+	room.CreateRoomInRedis()
 	return room
 }
 

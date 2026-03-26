@@ -160,7 +160,7 @@ func DeleteExpiredConfine(other string, confineType int) error {
 		return nil
 	}
 
-	result := db.Exec("DELETE FROM DJH_AccountsDB.User_Confine WHERE Other = ? AND ConfineType = ?",
+	result := db.Exec("DELETE FROM djh_accountsdb.user_confine WHERE Other = ? AND ConfineType = ?",
 		other, confineType)
 
 	if result.Error != nil {
@@ -181,7 +181,7 @@ func QueryUserBasicInfo(userId int) (*UserBasicInfo, error) {
 	}
 
 	var info UserBasicInfo
-	result := db.Table("DJH_AccountsDB.Accounts_Info").
+	result := db.Table("djh_accountsdb.accounts_info").
 		Select("ChannelID, FaceID, NickName, Sex, ShopAccount, InviteCode, RegisTime").
 		Where("UserID = ?", userId).
 		First(&info)
@@ -206,7 +206,7 @@ func QueryClubUserPermission(clubId, userId int) (*ClubUserPermission, error) {
 	}
 
 	var perm ClubUserPermission
-	result := db.Table("DJH_AccountsDB.ClubUser").
+	result := db.Table("djh_accountsdb.clubuser").
 		Select("Identify, MemberPower, ClubGoldPower, TablePower").
 		Where("ClubId = ? AND UserId = ?", clubId, userId).
 		First(&perm)
@@ -229,7 +229,7 @@ func QueryClubTablePower(clubId int) (int, error) {
 	var power struct {
 		TablePower int `gorm:"column:TablePower"`
 	}
-	result := db.Table("DJH_AccountsDB.Club").
+	result := db.Table("djh_accountsdb.club").
 		Select("TablePower").
 		Where("ClubId = ?", clubId).
 		Limit(1).
@@ -312,7 +312,7 @@ func QueryUserGroupId(channelId int) (int, error) {
 	}
 
 	var group GroupInfo
-	result := db.Table("DJH_WebDB.Group").
+	result := db.Table("djh_webdb.group").
 		Select("Id").
 		Where("Id = ?", channelId).
 		First(&group)

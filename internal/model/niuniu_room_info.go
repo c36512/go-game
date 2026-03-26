@@ -12,6 +12,16 @@ type Card struct {
 	Suit int8
 }
 
+type BasePlayer struct {
+	Uid      int32
+	HeadID   int32
+	NickName string
+	//暂存区金币
+	StashGold int32
+	//桌上筹码数量
+	Gold int32
+}
+
 type SitPlayer struct {
 	Uid     int64
 	Sit     int32
@@ -129,6 +139,7 @@ type NiuNiuRoundInfo struct {
 	RoomID      string      `gorm:"size:64;uniqueIndex:uk_room_round;comment:房间ID;column:RoomID"`
 	Round       int32       `gorm:"uniqueIndex:uk_room_round;comment:i第几局;column:Round"`
 	BankerRound int32       `gorm:"comment:庄家的第几局;column:BankerRound"`
+	BankerWin   int32       `gorm:"comment:庄家的输赢;column:BankerWin"`
 	Banker      int64       `gorm:"comment:庄家;column:Banker"`
 	StartTime   time.Time   `gorm:"comment:本局开始时间;column:StartTime"`
 	EndTime     time.Time   `gorm:"comment:本局结算时间;column:EndTime"`
@@ -146,8 +157,11 @@ type NiuNiuWinLoseInfo struct {
 	Timestamp time.Time `gorm:"comment:结算时间;column:Timestamp"`
 	RoomID    string    `gorm:"size:64;comment:房间ID;column:RoomID"`
 	Round     int32     `gorm:"comment:牌局ID;column:Round"`
-	TotalBet  int32     `gorm:"comment:总的下注额度;column:TotalBet"`
+	XianBet   int32     `gorm:"comment:闲家的下注额度;column:XianBet"`
+	OutBet    int32     `gorm:"comment:旁观的下注额度;column:OutBet"`
 	TotalWin  float32   `gorm:"comment:本局总输赢;column:TotalWin"`
+	HasNiuNiu int8      `gorm:"comment:是否有牛;column:HasNiuNiu"`
+	BuyIn     int32     `gorm:"comment:买入;column:BuyIn"`
 }
 
 func (NiuNiuWinLoseInfo) TableName() string {
@@ -156,7 +170,9 @@ func (NiuNiuWinLoseInfo) TableName() string {
 
 type NiuNiuRoomInfo struct {
 	ID          uint64    `gorm:"primaryKey;"`
-	Name        string    `gorm:"column:Name"`
+	Creator     int64     `gorm:"comment:创建者;column:Creator"`
+	ClubId      int32     `gorm:"comment:牌局ID;column:ClubId"` //俱乐部ID
+	Name        string    `gorm:"comment:房间名;column:Name"`
 	RoomID      string    `gorm:"size:64;uniqueIndex:uk_room;comment:房间ID;column:RoomID"` //房间ID
 	Round       int32     `gorm:"comment:牌局ID;column:Round"`                              //当前完成了第几局
 	Status      int32     `gorm:"comment:游戏持续时间;column:Status"`                           //1未开始，2进行中，3已经结束
@@ -168,4 +184,13 @@ type NiuNiuRoomInfo struct {
 
 func (NiuNiuRoomInfo) TableName() string {
 	return "NiuNiuRoomInfo"
+}
+
+type NiuNiuPlayerInfo struct {
+	Uid      int64 `gorm:"index:idx_uid;comment:玩家ID;column:Uid"`
+	Round    int32 `gorm:"comment:牌局ID;column:Round"`
+	XianBet  int32 `gorm:"comment:闲家的下注额度;column:XianBet"`
+	OutBet   int32 `gorm:"comment:旁观的下注额度;column:OutBet"`
+	TotalWin int32 `gorm:"comment:本局总输赢;column:TotalWin"`
+	BuyIn    int32 `gorm:"comment:买入;column:BuyIn"`
 }

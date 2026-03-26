@@ -1,43 +1,26 @@
 package niuniu
 
 import (
+	"context"
+	"encoding/json"
 	"time"
 
+	"github.com/liangdas/mqantserver/gateway/common"
 	"github.com/liangdas/mqantserver/gateway/network"
 	"github.com/liangdas/mqantserver/gateway/router"
 	"github.com/liangdas/mqantserver/internal/handler"
-	"github.com/liangdas/mqantserver/internal/logger"
-	"github.com/liangdas/mqantserver/internal/redis"
 	"github.com/liangdas/mqantserver/utils"
 	"github.com/spf13/viper"
+	"gitlab.kkpoker.life/poker/common/jwt"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/liangdas/mqantserver/protocol/pb"
 )
 
-var redisGame *redis.RedisClient
-
 func initMemPool() {
 	utils.NPool.Register("pb.JoinReq", func() any {
 		return &pb.JoinReq{}
 	})
-}
-
-func initRedis() {
-	rds, err := redis.NewRedisClient(&redis.Config{
-		Host:     viper.GetString("redis.host"),
-		Port:     viper.GetString("redis.port"),
-		Password: viper.GetString("redis.password"),
-		Db:       viper.GetInt("redis.db"),
-	})
-
-	if err != nil {
-		logger.Errorf("Connect To Redis Failed, err=%v", err)
-		return
-	}
-
-	redisGame = rds
-	logger.Infof("Connect To Redis Success, addr=%v:%v", viper.GetString("redis.host"), viper.GetString("redis.port"))
 }
 
 func OnInit() {
@@ -54,21 +37,23 @@ func OnInit() {
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_ROB_BANKER_REQ), onRoomMsg)
 	//router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_PEEK_REQ), onRoomMsg)
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_SHOW_REQ), onRoomMsg)
+	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_TURN_BANKER_REQ), onRoomMsg)
+	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_SEND_EMOJI_REQ), onRoomMsg)
+	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_SEND_RED_PACKET_REQ), onRoomMsg)
+	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_BUY_IN_REQ), onRoomMsg)
+	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_RETRIEVE_REQ), onRoomMsg)
 
 	roomMgr.Run()
 
 	initMemPool()
 
-	initDB()
+	common.InitDB("niuniu")
 
-	initRedis()
-}
+	common.InitRedis("lobby", "MaintainNoticeRedis", "GatewayRedis15")
 
-func VerifyToken(token string) (int64, bool) {
-	if token == "" {
-		return 0, false
-	}
-	return 10001, true
+	common.InitEventPublisher(common.RedisMap["lobby"].Client)
+
+	jwt.SetSecret(viper.GetString("jwt-dz.iss"), viper.GetString("jwt-dz.secret"))
 }
 
 func onHeartBeatReq(s *network.ClientSession, pkt *handler.NetPacket) {
@@ -77,15 +62,59 @@ func onHeartBeatReq(s *network.ClientSession, pkt *handler.NetPacket) {
 }
 
 func onJoinReq(s *network.ClientSession, pkt *handler.NetPacket) {
-	req := utils.NPool.Get("pb.JoinReq").(*pb.JoinReq)
-	err := proto.Unmarshal(pkt.Body, req)
+	var req pb.JoinReq
+	err := proto.Unmarshal(pkt.Body, &req)
 	if err != nil {
-		s.Close()
+		s.CloseNoCallback()
 		return
 	}
-	_, ok := VerifyToken(req.Token)
-	if !ok {
-		s.Close()
+
+	var rsp pb.JoinRsp
+	for {
+		mp, err := jwt.VerifyJwt(req.Token)
+		if err != nil {
+			rsp.Result = 11
+			break
+		}
+		if uid, ok := mp["uid"]; !ok {
+			rsp.Result = 11
+			break
+		} else {
+			req.Uid = int64(uid.(float64))
+		}
+
+		if roomId, ok := mp["roomId"]; !ok {
+			rsp.Result = 11
+			break
+		} else {
+			req.RoomId = roomId.(string)
+		}
+
+		if password, ok := mp["password"]; !ok {
+			rsp.Result = 12
+		} else {
+			ctx := context.Background()
+			strCmd := common.RedisMap["lobby"].Client.HGet(ctx, common.GetNiuNiuRoomKey(req.RoomId), "password")
+			if strCmd.Err() != nil {
+				rsp.Result = -1
+				break
+			}
+			val, err := strCmd.Result()
+			if err == nil {
+				rsp.Result = -1
+				break
+			}
+			if val != password {
+				rsp.Result = 12
+			}
+		}
+
+		break
+	}
+
+	if rsp.Result != 0 && viper.GetBool("jwt-dz.enableVerify") {
+		data, _ := json.Marshal(&rsp)
+		s.Send(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_JOIN_RSP), data)
 		return
 	}
 
@@ -95,9 +124,6 @@ func onJoinReq(s *network.ClientSession, pkt *handler.NetPacket) {
 		Session:   s,
 		NetPacket: pkt,
 	})
-
-	req.Reset()
-	utils.NPool.Put("pb.JoinReq", req)
 }
 
 func onCreateRoomReq(s *network.ClientSession, pkt *handler.NetPacket) {

@@ -31,7 +31,7 @@ func QueryGameList() ([]GameItemDB, error) {
 			CUP.GroupID AS CUPGroupID,
 			CASE WHEN (M.GameStatus = 0 OR M.GameStatus IS NULL) THEN GL.GameStatus ELSE M.GameStatus END AS GameStatus
 		`).
-		Joins("LEFT JOIN DJH_PlatformDB.Config_Game_ServType AS ST ON GL.GameId = ST.GameId").
+		Joins("LEFT JOIN DJH_PlatformDB.Config_GameServType AS ST ON GL.GameId = ST.GameId").
 		Joins("LEFT JOIN DJH_PlatformDB.Config_GameStatus_Master AS M ON M.ServerType = ST.ServerType").
 		Joins("LEFT JOIN DJH_WebDB.Config_Update_Package AS CUP ON CUP.GameCode = GL.GamePath AND CUP.GroupID = GL.GroupId").
 		Where("GL.IsEnable = ?", 1).

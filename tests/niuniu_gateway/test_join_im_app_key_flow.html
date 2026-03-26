@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>牛牛 IM AppKey 流程测试</title>
+  <script src="./javascripts/protobuf.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a1022;
+      --panel: #101934;
+      --panel-soft: #16224a;
+      --line: #2d3a6f;
+      --text: #edf2ff;
+      --muted: #95a7df;
+      --ok: #62e0a1;
+      --warn: #ffce6b;
+      --err: #ff7b7b;
+      --btn: #2f73ff;
+      --btn-hover: #4b88ff;
+      --btn-alt: #1d9f83;
+      --btn-alt-hover: #27b696;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(1000px 520px at 0% -10%, rgba(74, 110, 255, 0.35), transparent 60%),
+        radial-gradient(760px 420px at 100% 0%, rgba(22, 159, 131, 0.22), transparent 60%),
+        var(--bg);
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .wrap {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 16px;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(16, 25, 52, 0.96), rgba(11, 18, 40, 0.98));
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+    }
+
+    h1, h2, h3 {
+      margin: 0 0 10px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin-bottom: 6px;
+    }
+
+    h2 {
+      font-size: 15px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    input, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: rgba(8, 13, 30, 0.9);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+      resize: vertical;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #6f8eff;
+      box-shadow: 0 0 0 2px rgba(111, 142, 255, 0.2);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #fff;
+      cursor: pointer;
+      transition: transform 120ms ease, background 120ms ease;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .btn-main {
+      background: var(--btn);
+    }
+
+    .btn-main:hover {
+      background: var(--btn-hover);
+    }
+
+    .btn-alt {
+      background: var(--btn-alt);
+    }
+
+    .btn-alt:hover {
+      background: var(--btn-alt-hover);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .summary-card {
+      background: rgba(18, 30, 63, 0.85);
+      border: 1px solid rgba(74, 99, 176, 0.55);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .summary-card .label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .summary-card .value {
+      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      word-break: break-all;
+    }
+
+    .value.ok { color: var(--ok); }
+    .value.warn { color: var(--warn); }
+    .value.err { color: var(--err); }
+
+    .log-box, .json-box {
+      border: 1px solid rgba(66, 82, 146, 0.9);
+      border-radius: 12px;
+      background: rgba(5, 9, 22, 0.95);
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow: auto;
+    }
+
+    .log-box {
+      height: 520px;
+    }
+
+    .json-box {
+      min-height: 220px;
+    }
+
+    .line-info { color: #d5defd; }
+    .line-ok { color: var(--ok); }
+    .line-warn { color: var(--warn); }
+    .line-err { color: var(--err); }
+
+    @media (max-width: 1120px) {
+      .wrap {
+        grid-template-columns: 1fr;
+      }
+
+      .grid, .summary {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <div class="panel">
+        <h1>创建房间 -> Join 房间 -> 验证 im_app_key / im_token</h1>
+        <div class="muted">
+          当前页面假设本地服务地址是 `8667` 的 webapi 和 `8081` 的网关 WebSocket。
+          由于当前配置里 `jwt-dz.enableVerify=false`，`Authorization` 直接传数字 UID 就可以测试。
+        </div>
+
+        <div class="grid">
+          <label>Lobby HTTP 地址
+            <input id="lobbyBaseUrl" value="http://127.0.0.1:8667" />
+          </label>
+          <label>WebSocket 地址
+            <input id="wsUrl" value="ws://127.0.0.1:8081/ws" />
+          </label>
+          <label>创建人 UID / Authorization
+            <input id="creatorUid" type="number" value="10001" />
+          </label>
+          <label>Join UID
+            <input id="joinUid" type="number" value="10001" />
+          </label>
+          <label>房间名
+            <input id="roomName" value="" placeholder="留空会自动生成唯一房间名" />
+          </label>
+          <label>Join Gold
+            <input id="joinGold" type="number" value="1000" />
+          </label>
+          <label>Join NickName
+            <input id="joinNickName" value="im-flow-tester" />
+          </label>
+          <label>找到的 RoomID
+            <input id="roomId" value="" placeholder="创建完成后会自动回填" />
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnCreate" class="btn-main">1. 创建测试房间</button>
+          <button id="btnFind" class="btn-main">2. 查找最新房间</button>
+          <button id="btnJoin" class="btn-main">3. Join 房间</button>
+          <button id="btnFlow" class="btn-alt">一键跑完整流程</button>
+          <button id="btnClearLog" class="btn-ghost">清空日志</button>
+        </div>
+
+        <div class="summary">
+          <div class="summary-card">
+            <div class="label">最近一次找到的 RoomID</div>
+            <div id="foundRoomId" class="value">-</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">JoinRsp.result</div>
+            <div id="joinResult" class="value">-</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">JoinRsp.im_app_key</div>
+            <div id="imAppKey" class="value">-</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">JoinRsp.im_room_id</div>
+            <div id="imRoomId" class="value">-</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">JoinRsp.im_token</div>
+            <div id="imToken" class="value">-</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 16px;">
+        <h2>实时日志</h2>
+        <div class="muted">会打印 createRoom、getRoomList、WebSocket Join、JoinRsp 解码结果和异常信息。</div>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2>JoinRsp 解码结果</h2>
+        <div class="muted">右侧显示原始解码后的 JSON，便于直接观察 `im_app_key / im_room_id / im_token`。</div>
+        <div id="jsonBox" class="json-box">{}</div>
+      </div>
+
+      <div class="panel" style="margin-top: 16px;">
+        <h2>当前建房 JSON</h2>
+        <div class="muted">这个请求体会发送到 `/lobby/createRoom`，默认已打开 `enableVoice=true`。</div>
+        <textarea id="roomPayload" rows="18"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PROTO_TEXT = `
+syntax = "proto3";
+package proto;
+
+enum GameStage {
+  STAGE_UNKNOWN = 0;
+}
+
+message PlayerInfo {}
+
+message GameConfig {
+  bool enable_voice = 24;
+}
+
+message SettleInfo {}
+
+message JoinReq {
+  string room_id = 1;
+  int64 uid = 2;
+  string token = 3;
+  int32 gold = 4;
+  int32 head_id = 5;
+  string nick_name = 6;
+}
+
+message JoinRsp {
+  int32 result = 1;
+  GameStage stage = 2;
+  repeated PlayerInfo players = 3;
+  GameConfig config = 4;
+  map<int32, int32> total_bet = 5;
+  int32 bet_high_mark = 6;
+  int32 not_bet_high_mark = 7;
+  int32 stage_remain = 8;
+  int64 banker = 9;
+  repeated SettleInfo settle_info = 10;
+  bool is_mid_stand = 11;
+  string im_token = 12;
+  repeated int64 im_mute_uids = 13;
+  string im_room_id = 14;
+  string im_app_key = 15;
+}
+`;
+
+    const MODULE_ID_NIUNIU = 10666;
+    const MSG_ID_JOIN_REQ = 10;
+    const MSG_ID_JOIN_RSP = 11;
+    const HEADER_SIZE = 10;
+
+    const els = {
+      lobbyBaseUrl: document.getElementById("lobbyBaseUrl"),
+      wsUrl: document.getElementById("wsUrl"),
+      creatorUid: document.getElementById("creatorUid"),
+      joinUid: document.getElementById("joinUid"),
+      roomName: document.getElementById("roomName"),
+      joinGold: document.getElementById("joinGold"),
+      joinNickName: document.getElementById("joinNickName"),
+      roomId: document.getElementById("roomId"),
+      roomPayload: document.getElementById("roomPayload"),
+      logBox: document.getElementById("logBox"),
+      jsonBox: document.getElementById("jsonBox"),
+      foundRoomId: document.getElementById("foundRoomId"),
+      joinResult: document.getElementById("joinResult"),
+      imAppKey: document.getElementById("imAppKey"),
+      imRoomId: document.getElementById("imRoomId"),
+      imToken: document.getElementById("imToken"),
+      btnCreate: document.getElementById("btnCreate"),
+      btnFind: document.getElementById("btnFind"),
+      btnJoin: document.getElementById("btnJoin"),
+      btnFlow: document.getElementById("btnFlow"),
+      btnClearLog: document.getElementById("btnClearLog")
+    };
+
+    const parsed = protobuf.parse(PROTO_TEXT);
+    const root = parsed.root;
+    const JoinReqType = root.lookupType("proto.JoinReq");
+    const JoinRspType = root.lookupType("proto.JoinRsp");
+
+    function log(message, type = "info") {
+      const line = document.createElement("div");
+      line.className = `line-${type}`;
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      els.logBox.appendChild(line);
+      els.logBox.scrollTop = els.logBox.scrollHeight;
+    }
+
+    function setValue(el, value, type = "") {
+      el.textContent = value;
+      el.className = `value ${type}`.trim();
+    }
+
+    function buildDefaultRoomName() {
+      const now = new Date();
+      const pad = (v) => String(v).padStart(2, "0");
+      return `im-flow-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    }
+
+    function buildRoomPayload() {
+      return {
+        name: (els.roomName.value || buildDefaultRoomName()).trim(),
+        gameId: 1,
+        config: {
+          bankerMode: 3,
+          outerBet: false,
+          isCorp: false,
+          corpGold: 0,
+          corpMin: 0,
+          corpMax: 0,
+          enterGold: 1000,
+          bankerGold: 1000,
+          canRetrieve: true,
+          canMiCard: false,
+          maxTurnRound: 8,
+          lowBet: 10,
+          lowMarkSit: 0,
+          lowMarkStand: 0,
+          minPlayer: 2,
+          maxPlayer: 8,
+          maxSit: 8,
+          roomLast: 30,
+          password: "",
+          leaveBankerGold: 0,
+          sitBet: 0,
+          maxBet: 1000,
+          enableVoice: true,
+          feeRate: 0,
+          minBuyIn: 1000,
+          maxBuyIn: 5000,
+          retrieveGold: 0,
+          isPrivate: false
+        }
+      };
+    }
+
+    function refreshRoomPayload() {
+      const payload = buildRoomPayload();
+      if (!els.roomName.value.trim()) {
+        els.roomName.value = payload.name;
+      }
+      els.roomPayload.value = JSON.stringify(payload, null, 2);
+    }
+
+    function packHeader(mainCmd, subCmd, bodyLen) {
+      const pkgLen = HEADER_SIZE + bodyLen;
+      const buf = new ArrayBuffer(HEADER_SIZE);
+      const view = new DataView(buf);
+      view.setUint8(0, 1);
+      view.setUint8(1, 1);
+      view.setUint16(2, pkgLen, true);
+      view.setUint16(4, mainCmd, true);
+      view.setUint16(6, subCmd, true);
+      view.setUint16(8, bodyLen, true);
+      return new Uint8Array(buf);
+    }
+
+    function unpackPacket(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      const pkgLen = view.getUint16(2, true);
+      const mainCmd = view.getUint16(4, true);
+      const subCmd = view.getUint16(6, true);
+      const bodyLen = view.getUint16(8, true);
+      if (pkgLen !== arrayBuffer.byteLength) {
+        throw new Error(`包长不一致，收到=${arrayBuffer.byteLength} 头里=${pkgLen}`);
+      }
+      return {
+        mainCmd,
+        subCmd,
+        body: new Uint8Array(arrayBuffer, HEADER_SIZE, bodyLen)
+      };
+    }
+
+    async function createRoom() {
+      refreshRoomPayload();
+      const payload = JSON.parse(els.roomPayload.value);
+      const url = `${els.lobbyBaseUrl.value.replace(/\/$/, "")}/lobby/createRoom`;
+      log(`调用 createRoom: ${url}`, "info");
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": String(els.creatorUid.value).trim()
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      log(`createRoom 返回: ${JSON.stringify(data)}`, data.Code === 0 ? "ok" : "err");
+      if (data.Code !== 0) {
+        throw new Error(`createRoom 失败: ${JSON.stringify(data)}`);
+      }
+      return payload.name;
+    }
+
+    async function fetchRoomList() {
+      const url = `${els.lobbyBaseUrl.value.replace(/\/$/, "")}/lobby/getRoomList?page=1&pageSize=200`;
+      log(`调用 getRoomList: ${url}`, "info");
+      const resp = await fetch(url, {
+        method: "GET",
+        headers: {
+          "Authorization": String(els.creatorUid.value).trim()
+        }
+      });
+      const data = await resp.json();
+      if (data.Code !== 0) {
+        throw new Error(`getRoomList 失败: ${JSON.stringify(data)}`);
+      }
+      log(`getRoomList 返回 ${Array.isArray(data.List) ? data.List.length : 0} 个房间`, "ok");
+      return data.List || [];
+    }
+
+    async function findRoomByName(roomName) {
+      const creatorUid = Number(els.creatorUid.value);
+      for (let i = 0; i < 10; i += 1) {
+        const list = await fetchRoomList();
+        const room = list.find((item) => item.Name === roomName && Number(item.Creator) === creatorUid);
+        if (room) {
+          els.roomId.value = room.RoomId;
+          setValue(els.foundRoomId, room.RoomId, "ok");
+          log(`找到测试房间: roomId=${room.RoomId}, creator=${room.Creator}`, "ok");
+          return room;
+        }
+        log(`第 ${i + 1} 次未找到房间 ${roomName}，继续重试`, "warn");
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      throw new Error(`未找到房间: ${roomName}`);
+    }
+
+    function joinRoom(roomId) {
+      return new Promise((resolve, reject) => {
+        const ws = new WebSocket(els.wsUrl.value.trim());
+        const timeout = setTimeout(() => {
+          try { ws.close(); } catch (e) {}
+          reject(new Error("Join 超时，5 秒内没有收到 JoinRsp"));
+        }, 5000);
+
+        ws.binaryType = "arraybuffer";
+
+        ws.onopen = () => {
+          const payload = {
+            roomId: roomId,
+            uid: Number(els.joinUid.value),
+            token: "",
+            gold: Number(els.joinGold.value),
+            headId: 1,
+            nickName: els.joinNickName.value.trim() || "im-flow-tester"
+          };
+          const errMsg = JoinReqType.verify(payload);
+          if (errMsg) {
+            clearTimeout(timeout);
+            ws.close();
+            reject(new Error(`JoinReq verify 失败: ${errMsg}`));
+            return;
+          }
+
+          const body = JoinReqType.encode(JoinReqType.create(payload)).finish();
+          const packet = new Uint8Array(HEADER_SIZE + body.length);
+          packet.set(packHeader(MODULE_ID_NIUNIU, MSG_ID_JOIN_REQ, body.length), 0);
+          packet.set(body, HEADER_SIZE);
+
+          log(`WebSocket 已连接，发送 JoinReq: roomId=${roomId}, uid=${payload.uid}`, "info");
+          ws.send(packet);
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const { mainCmd, subCmd, body } = unpackPacket(event.data);
+            log(`收到包: mainCmd=${mainCmd}, subCmd=${subCmd}, bodyLen=${body.length}`, "info");
+
+            if (mainCmd !== MODULE_ID_NIUNIU || subCmd !== MSG_ID_JOIN_RSP) {
+              log(`忽略非 JoinRsp 包: ${mainCmd}-${subCmd}`, "warn");
+              return;
+            }
+
+            clearTimeout(timeout);
+            const rsp = JoinRspType.decode(body);
+            const plain = JoinRspType.toObject(rsp, {
+              longs: String,
+              enums: String,
+              defaults: true,
+              arrays: true,
+              objects: true
+            });
+
+            els.jsonBox.textContent = JSON.stringify(plain, null, 2);
+            setValue(els.joinResult, String(plain.result), plain.result === 0 ? "ok" : "err");
+            setValue(els.imAppKey, plain.imAppKey || "-", plain.imAppKey ? "ok" : "warn");
+            setValue(els.imRoomId, plain.imRoomId || "-", plain.imRoomId ? "ok" : "warn");
+            setValue(
+              els.imToken,
+              plain.imToken ? `${plain.imToken.slice(0, 36)}... (len=${plain.imToken.length})` : "-",
+              plain.imToken ? "ok" : "warn"
+            );
+
+            log(`JoinRsp.result=${plain.result}`, plain.result === 0 ? "ok" : "err");
+            log(`JoinRsp.im_app_key=${plain.imAppKey || ""}`, plain.imAppKey ? "ok" : "warn");
+            log(`JoinRsp.im_room_id=${plain.imRoomId || ""}`, plain.imRoomId ? "ok" : "warn");
+            log(`JoinRsp.im_token 长度=${(plain.imToken || "").length}`, plain.imToken ? "ok" : "warn");
+
+            try { ws.close(); } catch (e) {}
+            resolve(plain);
+          } catch (error) {
+            clearTimeout(timeout);
+            try { ws.close(); } catch (e) {}
+            reject(error);
+          }
+        };
+
+        ws.onerror = () => {
+          clearTimeout(timeout);
+          reject(new Error("WebSocket 连接或收发发生错误"));
+        };
+
+        ws.onclose = () => {
+          log("WebSocket 已关闭", "info");
+        };
+      });
+    }
+
+    async function runFullFlow() {
+      try {
+        const roomName = await createRoom();
+        const room = await findRoomByName(roomName);
+        await joinRoom(room.RoomId);
+      } catch (error) {
+        log(error.message || String(error), "err");
+        throw error;
+      }
+    }
+
+    els.btnCreate.addEventListener("click", async () => {
+      try {
+        await createRoom();
+      } catch (error) {
+        log(error.message || String(error), "err");
+      }
+    });
+
+    els.btnFind.addEventListener("click", async () => {
+      try {
+        const roomName = els.roomName.value.trim();
+        if (!roomName) {
+          throw new Error("请先填写或创建房间名");
+        }
+        await findRoomByName(roomName);
+      } catch (error) {
+        log(error.message || String(error), "err");
+      }
+    });
+
+    els.btnJoin.addEventListener("click", async () => {
+      try {
+        const roomId = els.roomId.value.trim();
+        if (!roomId) {
+          throw new Error("请先准备 roomId");
+        }
+        await joinRoom(roomId);
+      } catch (error) {
+        log(error.message || String(error), "err");
+      }
+    });
+
+    els.btnFlow.addEventListener("click", async () => {
+      try {
+        await runFullFlow();
+      } catch (error) {
+        // 详细错误已经写入日志
+      }
+    });
+
+    els.btnClearLog.addEventListener("click", () => {
+      els.logBox.innerHTML = "";
+      els.jsonBox.textContent = "{}";
+      setValue(els.foundRoomId, "-", "");
+      setValue(els.joinResult, "-", "");
+      setValue(els.imAppKey, "-", "");
+      setValue(els.imRoomId, "-", "");
+      setValue(els.imToken, "-", "");
+    });
+
+    els.roomName.addEventListener("input", refreshRoomPayload);
+    refreshRoomPayload();
+    log("页面已准备好，可以直接点“一键跑完整流程”", "ok");
+  </script>
+</body>
+</html>

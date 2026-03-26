@@ -15,7 +15,7 @@ func QueryShopList() ([]ShopListDB, error) {
 	}
 
 	var rows []ShopListDB
-	result := db.Table("DJH_WebDB.Group").
+	result := db.Table("DJH_WebDB.`group`").
 		Select("Id, GroupId, ParentId, ChannelMark, TgLink").
 		Find(&rows)
 

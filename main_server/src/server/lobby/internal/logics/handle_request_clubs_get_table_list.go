@@ -1,13 +1,8 @@
 package logics
 
 import (
-	"encoding/json"
-	"server/lobby/components"
-	"server/lobby/managers"
 	"server/msg"
-	"strconv"
 
-	"github.com/mlange-42/ark/ecs"
 	"github.com/name5566/leaf/gate"
 	"github.com/name5566/leaf/log"
 
@@ -15,88 +10,28 @@ import (
 )
 
 func HandleRequestClubsGetTableList(args []interface{}) {
-	message := args[0].(*msg.ClubSGetTableListReq)
-	agent := args[1].(gate.Agent)
+	message := args[0].(*msg.ClubSGetTableListReq)    // 收到的消息
+	agent := args[1].(gate.Agent)    // 消息的发送者
 
-	userSession, ok := agent.UserData().(*UserSession)
-	if !ok || userSession == nil {
-		log.Error("My: HandleRequestClubsGetTableList user session is nil")
-		return
+	log.Debug("My: handle_request_clubs_get_table_list 收到 message => %v", message)    // 输出收到的消息内容
+
+	response_clubs_get_table_list := &msg.ClubSGetTableListResp{
+		NClubId: proto.Int32(17),
+		ArrTableInfo: []string{
+			`{"sTableName":"MS04NjU=","nSmallBlind":0,"nNowCnt":0,"nTabkeOutOdd":2,"nGameId":175,"nCapacity":6,"nTableIndex":2,
+			  "isIPLimit":false,"nSittedList":{},"isAOF":false,"nZhuaTou":0,"isGameing":0,"nPreAnte":2,"nStartAtLeast":2,
+			  "isOnlyPlayByIOS":false,"nGoldType":1,"isGPSLimit":false,"sTableId":"565#53A7C12344","nOpentime":1767090008,"nBuyMax":50,
+			  "nBigBlind":0,"nIsPerson":0,"nInsureMode":1,"nUseTime":0,"isDPreAnte":true,"nLiveUserID":0,"preAnteOdd":10,"nBuyMin":20,
+			  "isForceBlind":false,"nKeepTime":1800,"nClubId":17,"nTableStatus":1}`,
+			`{"sTableName":"amF5MDAyLTAxLTIyNTM=","nSmallBlind":2,"nTabkeOutOdd":2,"nGameId":125,"nNowCnt":0,"nCapacity":6,
+			  "isIPLimit":false,"nSittedList":{},"nTableIndex":1,"nZhuaTou":8,"isGameing":0,"isGPSLimit":false,"nPreAnte":0,
+			  "isOnlyPlayByIOS":false,"nGoldType":1,"isAOF":false,"sTableId":"572#53A7C12343","nOpentime":1767090008,"nStartAtLeast":2,
+			  "nBuyMax":800,"nUseTime":0,"nInsureMode":1,"nIsPerson":0,"nBigBlind":4,"nLiveUserID":0,"preAnteOdd":2,"nBuyMin":80,
+			  "isForceBlind":true,"nKeepTime":1800,"nClubId":17,"nTableStatus":1}`,
+		},
 	}
 
-	userInfo := ecs.NewMap[components.EcsComponentUserInfo](userSession.MyEcsWorldUser).Get(userSession.MyEntityUser)
-	if userInfo == nil {
-		log.Error("My: HandleRequestClubsGetTableList user info component is nil")
-		return
-	}
+	agent.WriteMsg(response_clubs_get_table_list)    // 给发送者回应一个消息
 
-	userId, err := strconv.Atoi(userInfo.UserId)
-	if err != nil || userId <= 0 {
-		log.Error("My: HandleRequestClubsGetTableList invalid user id=%s err=%v", userInfo.UserId, err)
-		return
-	}
-
-	nClubId := int(message.GetNClubId())
-	nGameId := int(message.GetNGameId())
-	nCnt := int(message.GetNCnt())
-	nTableIndex := int(message.GetNTableIndex())
-	sScreen := message.GetSScreen()
-	if nCnt <= 0 {
-		nCnt = 10
-	}
-	if nTableIndex < 0 {
-		nTableIndex = 0
-	}
-
-	log.Debug("My: HandleRequestClubsGetTableList req clubId=%d userId=%d cnt=%d tableIndex=%d gameId=%d screen=%s",
-		nClubId, userId, nCnt, nTableIndex, nGameId, sScreen)
-
-	// nClubId=0 代表大厅，转换为用户分组 id
-	if nClubId == 0 {
-		nClubId = userInfo.GroupId
-		log.Debug("My: HandleRequestClubsGetTableList 请求大厅牌桌，转换 clubId=%d", nClubId)
-	}
-
-	// 俱乐部不存在时与 cservice 保持一致：直接返回
-	clubScene, sceneErr := managers.GetClubSceneData(nClubId)
-	if sceneErr != nil || clubScene == nil {
-		log.Error("My: HandleRequestClubsGetTableList 俱乐部不存在 clubId=%d err=%v", nClubId, sceneErr)
-		return
-	}
-
-	arrTableInfo, _, listErr := managers.GetClubGameTableList(nClubId, nTableIndex, nCnt, nGameId, sScreen, userId)
-	if listErr != nil {
-		log.Error("My: HandleRequestClubsGetTableList get list failed clubId=%d err=%v", nClubId, listErr)
-	}
-
-	// 与 cservice 对齐：单次最多回 5 条，并清空 nSittedList 避免包过大
-	sendBatch := make([]string, 0, 5)
-	for idx, tableInfoJSON := range arrTableInfo {
-		normalized := tableInfoJSON
-		var tableInfo map[string]interface{}
-		if unmarshalErr := json.Unmarshal([]byte(tableInfoJSON), &tableInfo); unmarshalErr == nil {
-			tableInfo["nSittedList"] = make([]int, 0)
-			if data, marshalErr := json.Marshal(tableInfo); marshalErr == nil {
-				normalized = string(data)
-			}
-		}
-
-		sendBatch = append(sendBatch, normalized)
-		if len(sendBatch) >= 5 || idx == len(arrTableInfo)-1 {
-			agent.WriteMsg(&msg.ClubSGetTableListResp{
-				NClubId:      proto.Int32(int32(nClubId)),
-				ArrTableInfo: sendBatch,
-			})
-			sendBatch = make([]string, 0, 5)
-		}
-	}
-
-	if len(arrTableInfo) == 0 {
-		agent.WriteMsg(&msg.ClubSGetTableListResp{
-			NClubId:      proto.Int32(int32(nClubId)),
-			ArrTableInfo: make([]string, 0),
-		})
-	}
-
-	log.Debug("My: HandleRequestClubsGetTableList resp clubId=%d tableCount=%d", nClubId, len(arrTableInfo))
+	log.Debug("My: handle_request_clubs_get_table_list 已响应")
 }

@@ -1,7 +1,9 @@
 # ---------- build stage ----------
-FROM golang:1.24-alpine AS builder
+FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
+
+RUN apk add --no-cache git
 
 # 加速 & 规避 CGO 问题
 ENV CGO_ENABLED=0 \
@@ -9,7 +11,7 @@ ENV CGO_ENABLED=0 \
     GOARCH=amd64
 
 # 先拷贝 go.mod / go.sum，利用缓存
-COPY go.mod go.sum ./
+COPY go.mod go.sum common ./
 RUN go mod download
 
 # 再拷贝源码

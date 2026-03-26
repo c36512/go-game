@@ -2,6 +2,10 @@ package network
 
 var workerChan chan func()
 
+func PutJob(job func()) {
+	workerChan <- job
+}
+
 func StartWorkerPool(poolNum, queueSize int) {
 	workerChan = make(chan func(), queueSize)
 	for i := 0; i < poolNum; i++ {

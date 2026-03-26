@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"net/http"
 	"runtime"
+	"slices"
 
+	"github.com/liangdas/mqantserver/gateway/lobby"
 	"github.com/liangdas/mqantserver/gateway/network"
 	"github.com/liangdas/mqantserver/gateway/niuniu"
 	"github.com/liangdas/mqantserver/gateway/router"
+	"github.com/liangdas/mqantserver/gateway/webapi"
 	"github.com/liangdas/mqantserver/internal/config"
 	"github.com/liangdas/mqantserver/internal/logger"
 
@@ -16,6 +19,10 @@ import (
 
 	_ "net/http/pprof"
 )
+
+func hasModule(module string) bool {
+	return slices.Contains(viper.GetStringSlice("modules"), module)
+}
 
 func main() {
 	runtime.GOMAXPROCS(runtime.NumCPU())
@@ -46,7 +53,17 @@ func main() {
 	network.StartHeartbeatCheck(heartbeatInterval, heartbeatTimeout)
 	network.RegisterDispatcher(router.Dispatch)
 
-	niuniu.OnInit()
+	if hasModule("niuniu") {
+		niuniu.OnInit()
+	}
+
+	if hasModule("webapi") {
+		webapi.StartWeb()
+	}
+
+	if hasModule("lobby") {
+		lobby.OnInit()
+	}
 
 	// HTTP Server
 	mux := http.NewServeMux()
@@ -61,8 +78,6 @@ func main() {
 
 	// 启动信号监听，优雅退出
 	go network.WaitShutdown(httpSrv)
-
-	go niuniu.StartWeb()
 
 	// 启动 HTTP Server
 	logger.Infof("HTTP server starting on %v:%v", addr, port)

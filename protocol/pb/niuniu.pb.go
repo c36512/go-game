@@ -9,11 +9,12 @@
 package pb
 
 import (
-	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
+
+	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 )
 
 const (
@@ -27,18 +28,21 @@ type ModuleID int32
 
 const (
 	ModuleID_MODULE_NONE   ModuleID = 0
-	ModuleID_MODULE_NIUNIU ModuleID = 666
+	ModuleID_MODULE_NIUNIU ModuleID = 10666
+	ModuleID_MODULE_LOBBY  ModuleID = 10263
 )
 
 // Enum value maps for ModuleID.
 var (
 	ModuleID_name = map[int32]string{
-		0:   "MODULE_NONE",
-		666: "MODULE_NIUNIU",
+		0:     "MODULE_NONE",
+		10666: "MODULE_NIUNIU",
+		10263: "MODULE_LOBBY",
 	}
 	ModuleID_value = map[string]int32{
 		"MODULE_NONE":   0,
-		"MODULE_NIUNIU": 666,
+		"MODULE_NIUNIU": 10666,
+		"MODULE_LOBBY":  10263,
 	}
 )
 
@@ -126,105 +130,193 @@ const (
 	MsgID_SETTLEMENT_BRO    MsgID = 90
 	MsgID_CARD_DISPATCH_REQ MsgID = 91
 	MsgID_CARD_DISPATCH_RSP MsgID = 92
-	MsgID_HEARTBEAT_REQ     MsgID = 93
-	MsgID_HEARTBEAT_RSP     MsgID = 94
+	// 心跳
+	MsgID_HEARTBEAT_REQ MsgID = 93
+	MsgID_HEARTBEAT_RSP MsgID = 94
 	// 本局开始
 	MsgID_NEXTROUND_BRO MsgID = 100
 	// 更新游戏状态
 	MsgID_ROUND_STATUS_BRO MsgID = 110
+	// 轮庄通知
+	MsgID_TURN_BANKER_CHOOSE_BRO MsgID = 105
+	// 玩家请求是否接收轮庄
+	MsgID_TURN_BANKER_REQ MsgID = 106
+	// 响应
+	MsgID_TURN_BANKER_RSP MsgID = 107
+	// 轮庄庄家通知
+	MsgID_TURN_BANKER_BRO MsgID = 108
+	// 发送表情
+	MsgID_SEND_EMOJI_REQ MsgID = 115
+	MsgID_SEND_EMOJI_RSP MsgID = 116
+	MsgID_SEND_EMOJI_BRO MsgID = 117
+	// 发送文字
+	MsgID_SEND_TEXT_REQ MsgID = 120
+	MsgID_SEND_TEXT_RSP MsgID = 121
+	MsgID_SEND_TEXT_BRO MsgID = 122
+	// 发送红包
+	MsgID_SEND_RED_PACKET_REQ MsgID = 123
+	MsgID_SEND_RED_PACKET_RSP MsgID = 124
+	MsgID_SEND_RED_PACKET_BRO MsgID = 125
+	// 设置个人 IM 屏蔽
+	MsgID_SET_IM_MUTE_REQ MsgID = 126
+	MsgID_SET_IM_MUTE_RSP MsgID = 127
+	// 买入
+	MsgID_BUY_IN_REQ MsgID = 130
+	MsgID_BUY_IN_RSP MsgID = 131
+	MsgID_BUY_IN_BRO MsgID = 132
+	// 撤码
+	MsgID_RETRIEVE_REQ MsgID = 135
+	MsgID_RETRIEVE_RSP MsgID = 136
+	MsgID_RETRIEVE_NOT MsgID = 137
+	MsgID_RETRIEVE_BRO MsgID = 138
+	// 大厅数据通知
+	MsgID_GET_CLUB_NIUNIU_ROOM_REQ MsgID = 1000
+	MsgID_GET_CLUB_NIUNIU_ROOM_RSP MsgID = 1001
+	// 房间数据更新提醒
+	MsgID_CLUB_ROOM_INFO_NOT MsgID = 1002
 )
 
 // Enum value maps for MsgID.
 var (
 	MsgID_name = map[int32]string{
-		0:   "MSG_NIUNIU_NONE",
-		1:   "CREATE_ROOM_REQ",
-		2:   "CREATE_ROOM_RSP",
-		3:   "DELETE_ROOM_REQ",
-		4:   "DELETE_ROOM_RSP",
-		5:   "DELETE_ROOM_BRO",
-		10:  "JOIN_REQ",
-		11:  "JOIN_RSP",
-		12:  "JOIN_BRO",
-		15:  "LEAVE_REQ",
-		16:  "LEAVE_RSP",
-		17:  "LEAVE_BRO",
-		20:  "SIT_REQ",
-		21:  "SIT_RSP",
-		22:  "SIT_BRO",
-		27:  "KEEP_SIT_REQ",
-		28:  "KEEP_SIT_RSP",
-		29:  "KEEP_SIT_BRO",
-		30:  "READY_REQ",
-		31:  "READY_RSP",
-		32:  "READY_BRO",
-		40:  "BET_REQ",
-		41:  "BET_RSP",
-		42:  "BET_BRO",
-		45:  "BET_PREV_REQ",
-		46:  "BET_PREV_RSP",
-		50:  "ROB_BANKER_REQ",
-		51:  "ROB_BANKER_RSP",
-		52:  "ROB_BANKER_BRO",
-		60:  "DEAL_NOT",
-		70:  "PEEK_REQ",
-		71:  "PEEK_RSP",
-		72:  "PEEK_BRO",
-		80:  "SHOW_REQ",
-		81:  "SHOW_RSP",
-		82:  "SHOW_BRO",
-		90:  "SETTLEMENT_BRO",
-		91:  "CARD_DISPATCH_REQ",
-		92:  "CARD_DISPATCH_RSP",
-		93:  "HEARTBEAT_REQ",
-		94:  "HEARTBEAT_RSP",
-		100: "NEXTROUND_BRO",
-		110: "ROUND_STATUS_BRO",
+		0:    "MSG_NIUNIU_NONE",
+		1:    "CREATE_ROOM_REQ",
+		2:    "CREATE_ROOM_RSP",
+		3:    "DELETE_ROOM_REQ",
+		4:    "DELETE_ROOM_RSP",
+		5:    "DELETE_ROOM_BRO",
+		10:   "JOIN_REQ",
+		11:   "JOIN_RSP",
+		12:   "JOIN_BRO",
+		15:   "LEAVE_REQ",
+		16:   "LEAVE_RSP",
+		17:   "LEAVE_BRO",
+		20:   "SIT_REQ",
+		21:   "SIT_RSP",
+		22:   "SIT_BRO",
+		27:   "KEEP_SIT_REQ",
+		28:   "KEEP_SIT_RSP",
+		29:   "KEEP_SIT_BRO",
+		30:   "READY_REQ",
+		31:   "READY_RSP",
+		32:   "READY_BRO",
+		40:   "BET_REQ",
+		41:   "BET_RSP",
+		42:   "BET_BRO",
+		45:   "BET_PREV_REQ",
+		46:   "BET_PREV_RSP",
+		50:   "ROB_BANKER_REQ",
+		51:   "ROB_BANKER_RSP",
+		52:   "ROB_BANKER_BRO",
+		60:   "DEAL_NOT",
+		70:   "PEEK_REQ",
+		71:   "PEEK_RSP",
+		72:   "PEEK_BRO",
+		80:   "SHOW_REQ",
+		81:   "SHOW_RSP",
+		82:   "SHOW_BRO",
+		90:   "SETTLEMENT_BRO",
+		91:   "CARD_DISPATCH_REQ",
+		92:   "CARD_DISPATCH_RSP",
+		93:   "HEARTBEAT_REQ",
+		94:   "HEARTBEAT_RSP",
+		100:  "NEXTROUND_BRO",
+		110:  "ROUND_STATUS_BRO",
+		105:  "TURN_BANKER_CHOOSE_BRO",
+		106:  "TURN_BANKER_REQ",
+		107:  "TURN_BANKER_RSP",
+		108:  "TURN_BANKER_BRO",
+		115:  "SEND_EMOJI_REQ",
+		116:  "SEND_EMOJI_RSP",
+		117:  "SEND_EMOJI_BRO",
+		120:  "SEND_TEXT_REQ",
+		121:  "SEND_TEXT_RSP",
+		122:  "SEND_TEXT_BRO",
+		123:  "SEND_RED_PACKET_REQ",
+		124:  "SEND_RED_PACKET_RSP",
+		125:  "SEND_RED_PACKET_BRO",
+		126:  "SET_IM_MUTE_REQ",
+		127:  "SET_IM_MUTE_RSP",
+		130:  "BUY_IN_REQ",
+		131:  "BUY_IN_RSP",
+		132:  "BUY_IN_BRO",
+		135:  "RETRIEVE_REQ",
+		136:  "RETRIEVE_RSP",
+		137:  "RETRIEVE_NOT",
+		138:  "RETRIEVE_BRO",
+		1000: "GET_CLUB_NIUNIU_ROOM_REQ",
+		1001: "GET_CLUB_NIUNIU_ROOM_RSP",
+		1002: "CLUB_ROOM_INFO_NOT",
 	}
 	MsgID_value = map[string]int32{
-		"MSG_NIUNIU_NONE":   0,
-		"CREATE_ROOM_REQ":   1,
-		"CREATE_ROOM_RSP":   2,
-		"DELETE_ROOM_REQ":   3,
-		"DELETE_ROOM_RSP":   4,
-		"DELETE_ROOM_BRO":   5,
-		"JOIN_REQ":          10,
-		"JOIN_RSP":          11,
-		"JOIN_BRO":          12,
-		"LEAVE_REQ":         15,
-		"LEAVE_RSP":         16,
-		"LEAVE_BRO":         17,
-		"SIT_REQ":           20,
-		"SIT_RSP":           21,
-		"SIT_BRO":           22,
-		"KEEP_SIT_REQ":      27,
-		"KEEP_SIT_RSP":      28,
-		"KEEP_SIT_BRO":      29,
-		"READY_REQ":         30,
-		"READY_RSP":         31,
-		"READY_BRO":         32,
-		"BET_REQ":           40,
-		"BET_RSP":           41,
-		"BET_BRO":           42,
-		"BET_PREV_REQ":      45,
-		"BET_PREV_RSP":      46,
-		"ROB_BANKER_REQ":    50,
-		"ROB_BANKER_RSP":    51,
-		"ROB_BANKER_BRO":    52,
-		"DEAL_NOT":          60,
-		"PEEK_REQ":          70,
-		"PEEK_RSP":          71,
-		"PEEK_BRO":          72,
-		"SHOW_REQ":          80,
-		"SHOW_RSP":          81,
-		"SHOW_BRO":          82,
-		"SETTLEMENT_BRO":    90,
-		"CARD_DISPATCH_REQ": 91,
-		"CARD_DISPATCH_RSP": 92,
-		"HEARTBEAT_REQ":     93,
-		"HEARTBEAT_RSP":     94,
-		"NEXTROUND_BRO":     100,
-		"ROUND_STATUS_BRO":  110,
+		"MSG_NIUNIU_NONE":          0,
+		"CREATE_ROOM_REQ":          1,
+		"CREATE_ROOM_RSP":          2,
+		"DELETE_ROOM_REQ":          3,
+		"DELETE_ROOM_RSP":          4,
+		"DELETE_ROOM_BRO":          5,
+		"JOIN_REQ":                 10,
+		"JOIN_RSP":                 11,
+		"JOIN_BRO":                 12,
+		"LEAVE_REQ":                15,
+		"LEAVE_RSP":                16,
+		"LEAVE_BRO":                17,
+		"SIT_REQ":                  20,
+		"SIT_RSP":                  21,
+		"SIT_BRO":                  22,
+		"KEEP_SIT_REQ":             27,
+		"KEEP_SIT_RSP":             28,
+		"KEEP_SIT_BRO":             29,
+		"READY_REQ":                30,
+		"READY_RSP":                31,
+		"READY_BRO":                32,
+		"BET_REQ":                  40,
+		"BET_RSP":                  41,
+		"BET_BRO":                  42,
+		"BET_PREV_REQ":             45,
+		"BET_PREV_RSP":             46,
+		"ROB_BANKER_REQ":           50,
+		"ROB_BANKER_RSP":           51,
+		"ROB_BANKER_BRO":           52,
+		"DEAL_NOT":                 60,
+		"PEEK_REQ":                 70,
+		"PEEK_RSP":                 71,
+		"PEEK_BRO":                 72,
+		"SHOW_REQ":                 80,
+		"SHOW_RSP":                 81,
+		"SHOW_BRO":                 82,
+		"SETTLEMENT_BRO":           90,
+		"CARD_DISPATCH_REQ":        91,
+		"CARD_DISPATCH_RSP":        92,
+		"HEARTBEAT_REQ":            93,
+		"HEARTBEAT_RSP":            94,
+		"NEXTROUND_BRO":            100,
+		"ROUND_STATUS_BRO":         110,
+		"TURN_BANKER_CHOOSE_BRO":   105,
+		"TURN_BANKER_REQ":          106,
+		"TURN_BANKER_RSP":          107,
+		"TURN_BANKER_BRO":          108,
+		"SEND_EMOJI_REQ":           115,
+		"SEND_EMOJI_RSP":           116,
+		"SEND_EMOJI_BRO":           117,
+		"SEND_TEXT_REQ":            120,
+		"SEND_TEXT_RSP":            121,
+		"SEND_TEXT_BRO":            122,
+		"SEND_RED_PACKET_REQ":      123,
+		"SEND_RED_PACKET_RSP":      124,
+		"SEND_RED_PACKET_BRO":      125,
+		"SET_IM_MUTE_REQ":          126,
+		"SET_IM_MUTE_RSP":          127,
+		"BUY_IN_REQ":               130,
+		"BUY_IN_RSP":               131,
+		"BUY_IN_BRO":               132,
+		"RETRIEVE_REQ":             135,
+		"RETRIEVE_RSP":             136,
+		"RETRIEVE_NOT":             137,
+		"RETRIEVE_BRO":             138,
+		"GET_CLUB_NIUNIU_ROOM_REQ": 1000,
+		"GET_CLUB_NIUNIU_ROOM_RSP": 1001,
+		"CLUB_ROOM_INFO_NOT":       1002,
 	}
 )
 
@@ -331,6 +423,8 @@ const (
 	GameStage_STAGE_NEXT_ROUND GameStage = 9
 	// 解散中
 	GameStage_STAGE_DISMISS GameStage = 10
+	// 轮庄中
+	GameStage_STAGE_TURN_BANKER GameStage = 11
 )
 
 // Enum value maps for GameStage.
@@ -346,18 +440,20 @@ var (
 		8:  "STAGE_SETTLEMENT",
 		9:  "STAGE_NEXT_ROUND",
 		10: "STAGE_DISMISS",
+		11: "STAGE_TURN_BANKER",
 	}
 	GameStage_value = map[string]int32{
-		"STAGE_UNKNOWN":    0,
-		"STAGE_WAIT_READY": 1,
-		"STAGE_BET":        2,
-		"STAGE_DEAL":       3,
-		"STAGE_ROB_BANKER": 4,
-		"STAGE_DEAL_2":     5,
-		"STAGE_PEEK":       6,
-		"STAGE_SETTLEMENT": 8,
-		"STAGE_NEXT_ROUND": 9,
-		"STAGE_DISMISS":    10,
+		"STAGE_UNKNOWN":     0,
+		"STAGE_WAIT_READY":  1,
+		"STAGE_BET":         2,
+		"STAGE_DEAL":        3,
+		"STAGE_ROB_BANKER":  4,
+		"STAGE_DEAL_2":      5,
+		"STAGE_PEEK":        6,
+		"STAGE_SETTLEMENT":  8,
+		"STAGE_NEXT_ROUND":  9,
+		"STAGE_DISMISS":     10,
+		"STAGE_TURN_BANKER": 11,
 	}
 )
 
@@ -776,7 +872,8 @@ type PlayerInfo struct {
 	// 座位编号 1-N，如果 sit 为0，表示为旁观玩家
 	Sit      int32  `protobuf:"varint,3,opt,name=sit,proto3" json:"sit,omitempty"`
 	Nickname string `protobuf:"bytes,4,opt,name=nickname,proto3" json:"nickname,omitempty"`
-	Headurl  string `protobuf:"bytes,5,opt,name=headurl,proto3" json:"headurl,omitempty"`
+	// 头像id,1-10
+	HeadId int32 `protobuf:"varint,5,opt,name=head_id,json=headId,proto3" json:"head_id,omitempty"`
 	// 玩家对每个座位的投注
 	SitBet     map[int32]int32 `protobuf:"bytes,6,rep,name=sit_bet,json=sitBet,proto3" json:"sit_bet,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	Cards      []*Card         `protobuf:"bytes,7,rep,name=cards,proto3" json:"cards,omitempty"`
@@ -785,6 +882,14 @@ type PlayerInfo struct {
 	HandResult *HandResult     `protobuf:"bytes,10,opt,name=hand_result,json=handResult,proto3" json:"hand_result,omitempty"`
 	// 离桌留座剩余时间，-1表示没有离桌留座
 	KeepSitRemain int32 `protobuf:"varint,11,opt,name=keep_sit_remain,json=keepSitRemain,proto3" json:"keep_sit_remain,omitempty"`
+	// 买入筹码剩余时间
+	BuyinRemain int32 `protobuf:"varint,12,opt,name=buyin_remain,json=buyinRemain,proto3" json:"buyin_remain,omitempty"`
+	// 暂存金币
+	StashGold int32 `protobuf:"varint,13,opt,name=stash_gold,json=stashGold,proto3" json:"stash_gold,omitempty"`
+	// 剩余金币
+	RemainGold int32 `protobuf:"varint,14,opt,name=remain_gold,json=remainGold,proto3" json:"remain_gold,omitempty"`
+	// 是否自动撤码
+	AutoRetrieve  bool `protobuf:"varint,15,opt,name=auto_retrieve,json=autoRetrieve,proto3" json:"auto_retrieve,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -847,11 +952,11 @@ func (x *PlayerInfo) GetNickname() string {
 	return ""
 }
 
-func (x *PlayerInfo) GetHeadurl() string {
+func (x *PlayerInfo) GetHeadId() int32 {
 	if x != nil {
-		return x.Headurl
+		return x.HeadId
 	}
-	return ""
+	return 0
 }
 
 func (x *PlayerInfo) GetSitBet() map[int32]int32 {
@@ -896,6 +1001,34 @@ func (x *PlayerInfo) GetKeepSitRemain() int32 {
 	return 0
 }
 
+func (x *PlayerInfo) GetBuyinRemain() int32 {
+	if x != nil {
+		return x.BuyinRemain
+	}
+	return 0
+}
+
+func (x *PlayerInfo) GetStashGold() int32 {
+	if x != nil {
+		return x.StashGold
+	}
+	return 0
+}
+
+func (x *PlayerInfo) GetRemainGold() int32 {
+	if x != nil {
+		return x.RemainGold
+	}
+	return 0
+}
+
+func (x *PlayerInfo) GetAutoRetrieve() bool {
+	if x != nil {
+		return x.AutoRetrieve
+	}
+	return false
+}
+
 type GameConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 庄家模式，1抢庄，2固定庄，3轮庄，4上庄，5通比
@@ -918,11 +1051,10 @@ type GameConfig struct {
 	CanRetrieve bool `protobuf:"varint,9,opt,name=can_retrieve,json=canRetrieve,proto3" json:"can_retrieve,omitempty"`
 	// 是否可以咪牌
 	CanMiCard bool `protobuf:"varint,10,opt,name=can_mi_card,json=canMiCard,proto3" json:"can_mi_card,omitempty"`
-	// 屏蔽的ip列表
-	BanIps []string `protobuf:"bytes,11,rep,name=ban_ips,json=banIps,proto3" json:"ban_ips,omitempty"`
-	// 牛的倍数，0无牛，1牛1-牛6,2牛7-牛8,3牛9,4炸弹，5牛牛、五花牛、五小牛
-	// 弃用，这个客户端不能设置
-	Multiple []float32 `protobuf:"fixed32,12,rep,packed,name=multiple,proto3" json:"multiple,omitempty"`
+	// 强制下庄金额
+	LeaveBankerGold int32 `protobuf:"varint,11,opt,name=leave_banker_gold,json=leaveBankerGold,proto3" json:"leave_banker_gold,omitempty"`
+	// 入座下注
+	SitBet int32 `protobuf:"varint,12,opt,name=sit_bet,json=sitBet,proto3" json:"sit_bet,omitempty"`
 	// 轮庄局数
 	MaxTurnRound int32 `protobuf:"varint,13,opt,name=max_turn_round,json=maxTurnRound,proto3" json:"max_turn_round,omitempty"`
 	// 底注
@@ -935,12 +1067,22 @@ type GameConfig struct {
 	MinPlayer int32 `protobuf:"varint,17,opt,name=min_player,json=minPlayer,proto3" json:"min_player,omitempty"`
 	// 不能超过这个人数上限
 	MaxPlayer int32 `protobuf:"varint,18,opt,name=max_player,json=maxPlayer,proto3" json:"max_player,omitempty"`
-	// 可以下注的额度
-	Bets []int32 `protobuf:"varint,19,rep,packed,name=bets,proto3" json:"bets,omitempty"`
 	// 座位数
 	MaxSit int32 `protobuf:"varint,20,opt,name=max_sit,json=maxSit,proto3" json:"max_sit,omitempty"`
 	// 房间时长（分钟）
-	RoomLast      int32 `protobuf:"varint,21,opt,name=room_last,json=roomLast,proto3" json:"room_last,omitempty"`
+	RoomLast int32 `protobuf:"varint,21,opt,name=room_last,json=roomLast,proto3" json:"room_last,omitempty"`
+	// 密码
+	Password string `protobuf:"bytes,22,opt,name=password,proto3" json:"password,omitempty"`
+	// 闲家最大下注金额
+	MaxBet int32 `protobuf:"varint,23,opt,name=max_bet,json=maxBet,proto3" json:"max_bet,omitempty"`
+	// 实时音频
+	EnableVoice bool `protobuf:"varint,24,opt,name=enable_voice,json=enableVoice,proto3" json:"enable_voice,omitempty"`
+	// 抽佣比例(*10000)
+	FeeRate int32 `protobuf:"varint,25,opt,name=fee_rate,json=feeRate,proto3" json:"fee_rate,omitempty"`
+	// 最小买入
+	MinBuyIn int32 `protobuf:"varint,26,opt,name=min_buy_in,json=minBuyIn,proto3" json:"min_buy_in,omitempty"`
+	// 撤码的最大值
+	RetrieveGold  int32 `protobuf:"varint,27,opt,name=retrieve_gold,json=retrieveGold,proto3" json:"retrieve_gold,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1045,18 +1187,18 @@ func (x *GameConfig) GetCanMiCard() bool {
 	return false
 }
 
-func (x *GameConfig) GetBanIps() []string {
+func (x *GameConfig) GetLeaveBankerGold() int32 {
 	if x != nil {
-		return x.BanIps
+		return x.LeaveBankerGold
 	}
-	return nil
+	return 0
 }
 
-func (x *GameConfig) GetMultiple() []float32 {
+func (x *GameConfig) GetSitBet() int32 {
 	if x != nil {
-		return x.Multiple
+		return x.SitBet
 	}
-	return nil
+	return 0
 }
 
 func (x *GameConfig) GetMaxTurnRound() int32 {
@@ -1101,13 +1243,6 @@ func (x *GameConfig) GetMaxPlayer() int32 {
 	return 0
 }
 
-func (x *GameConfig) GetBets() []int32 {
-	if x != nil {
-		return x.Bets
-	}
-	return nil
-}
-
 func (x *GameConfig) GetMaxSit() int32 {
 	if x != nil {
 		return x.MaxSit
@@ -1122,10 +1257,53 @@ func (x *GameConfig) GetRoomLast() int32 {
 	return 0
 }
 
+func (x *GameConfig) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+func (x *GameConfig) GetMaxBet() int32 {
+	if x != nil {
+		return x.MaxBet
+	}
+	return 0
+}
+
+func (x *GameConfig) GetEnableVoice() bool {
+	if x != nil {
+		return x.EnableVoice
+	}
+	return false
+}
+
+func (x *GameConfig) GetFeeRate() int32 {
+	if x != nil {
+		return x.FeeRate
+	}
+	return 0
+}
+
+func (x *GameConfig) GetMinBuyIn() int32 {
+	if x != nil {
+		return x.MinBuyIn
+	}
+	return 0
+}
+
+func (x *GameConfig) GetRetrieveGold() int32 {
+	if x != nil {
+		return x.RetrieveGold
+	}
+	return 0
+}
+
 type CreateRoomReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RoomId        string                 `protobuf:"bytes,1,opt,name=room_id,json=roomId,proto3" json:"room_id,omitempty"`
 	Config        *GameConfig            `protobuf:"bytes,2,opt,name=config,proto3" json:"config,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1172,6 +1350,13 @@ func (x *CreateRoomReq) GetConfig() *GameConfig {
 		return x.Config
 	}
 	return nil
+}
+
+func (x *CreateRoomReq) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
 }
 
 type CreateRoomRsp struct {
@@ -1378,6 +1563,8 @@ type JoinReq struct {
 	Uid           int64                  `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
 	Token         string                 `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
 	Gold          int32                  `protobuf:"varint,4,opt,name=gold,proto3" json:"gold,omitempty"`
+	HeadId        int32                  `protobuf:"varint,5,opt,name=head_id,json=headId,proto3" json:"head_id,omitempty"`
+	NickName      string                 `protobuf:"bytes,6,opt,name=nick_name,json=nickName,proto3" json:"nick_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1440,6 +1627,20 @@ func (x *JoinReq) GetGold() int32 {
 	return 0
 }
 
+func (x *JoinReq) GetHeadId() int32 {
+	if x != nil {
+		return x.HeadId
+	}
+	return 0
+}
+
+func (x *JoinReq) GetNickName() string {
+	if x != nil {
+		return x.NickName
+	}
+	return ""
+}
+
 type JoinRsp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 1房间人数已满,2房间不存在或者已经解散
@@ -1462,7 +1663,15 @@ type JoinRsp struct {
 	// 结算信息
 	SettleInfo []*SettleInfo `protobuf:"bytes,10,rep,name=settle_info,json=settleInfo,proto3" json:"settle_info,omitempty"`
 	// 玩家是否中途站起
-	IsMidStand    bool `protobuf:"varint,11,opt,name=is_mid_stand,json=isMidStand,proto3" json:"is_mid_stand,omitempty"`
+	IsMidStand bool `protobuf:"varint,11,opt,name=is_mid_stand,json=isMidStand,proto3" json:"is_mid_stand,omitempty"`
+	// IM 房 token，由服务端在玩家进入房间时动态向 NewPlatform 获取
+	ImToken string `protobuf:"bytes,12,opt,name=im_token,json=imToken,proto3" json:"im_token,omitempty"`
+	// 当前玩家屏蔽的 IM 用户列表
+	ImMuteUids []int64 `protobuf:"varint,13,rep,packed,name=im_mute_uids,json=imMuteUids,proto3" json:"im_mute_uids,omitempty"`
+	// IM 房间号，当前实现为牛牛房间号，同时也是请求 NewPlatform 时使用的 tname
+	ImRoomId string `protobuf:"bytes,14,opt,name=im_room_id,json=imRoomId,proto3" json:"im_room_id,omitempty"`
+	// IM appKey，和 Cservice 一样从 Redis 的 IMAppWebKey.appKey 读取
+	ImAppKey      string `protobuf:"bytes,15,opt,name=im_app_key,json=imAppKey,proto3" json:"im_app_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1572,6 +1781,34 @@ func (x *JoinRsp) GetIsMidStand() bool {
 		return x.IsMidStand
 	}
 	return false
+}
+
+func (x *JoinRsp) GetImToken() string {
+	if x != nil {
+		return x.ImToken
+	}
+	return ""
+}
+
+func (x *JoinRsp) GetImMuteUids() []int64 {
+	if x != nil {
+		return x.ImMuteUids
+	}
+	return nil
+}
+
+func (x *JoinRsp) GetImRoomId() string {
+	if x != nil {
+		return x.ImRoomId
+	}
+	return ""
+}
+
+func (x *JoinRsp) GetImAppKey() string {
+	if x != nil {
+		return x.ImAppKey
+	}
+	return ""
 }
 
 type JoinBro struct {
@@ -1814,7 +2051,9 @@ type SitRsp struct {
 	// 1已经坐下了，2金币不够，3座位有人了,4已经站起来了
 	Result int32 `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
 	// 1游戏中中途站起，用于显示再次坐下按钮
-	Status        int32 `protobuf:"varint,2,opt,name=status,proto3" json:"status,omitempty"`
+	Status int32 `protobuf:"varint,2,opt,name=status,proto3" json:"status,omitempty"`
+	// 透传 SitReq.sit
+	Sit           int32 `protobuf:"varint,3,opt,name=sit,proto3" json:"sit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1863,6 +2102,13 @@ func (x *SitRsp) GetStatus() int32 {
 	return 0
 }
 
+func (x *SitRsp) GetSit() int32 {
+	if x != nil {
+		return x.Sit
+	}
+	return 0
+}
+
 type SitBro struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 多个玩家站起，只有在 sit为0会有多个玩家
@@ -1870,7 +2116,11 @@ type SitBro struct {
 	// 如果是0表示站起来
 	Sit int32 `protobuf:"varint,2,opt,name=sit,proto3" json:"sit,omitempty"`
 	// 站起原因：0自己操作，1金币不满足坐下条件，2所有玩家都不符合当庄条件,3中途站起i回合开始时被动站起
-	Reason        int32 `protobuf:"varint,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason int32 `protobuf:"varint,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	// 买入剩余时间：-1表示已经买入（秒）
+	BuyingRemain int32 `protobuf:"varint,4,opt,name=buying_remain,json=buyingRemain,proto3" json:"buying_remain,omitempty"`
+	// 桌上筹码，（玩家重新上桌，自动买入筹码这里才会>0）
+	Gold          int32 `protobuf:"varint,5,opt,name=gold,proto3" json:"gold,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1922,6 +2172,20 @@ func (x *SitBro) GetSit() int32 {
 func (x *SitBro) GetReason() int32 {
 	if x != nil {
 		return x.Reason
+	}
+	return 0
+}
+
+func (x *SitBro) GetBuyingRemain() int32 {
+	if x != nil {
+		return x.BuyingRemain
+	}
+	return 0
+}
+
+func (x *SitBro) GetGold() int32 {
+	if x != nil {
+		return x.Gold
 	}
 	return 0
 }
@@ -2018,7 +2282,7 @@ func (x *KeepSitRsp) GetResult() int32 {
 
 type KeepSitBro struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Uid   int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	Uid   []int64                `protobuf:"varint,1,rep,packed,name=uid,proto3" json:"uid,omitempty"`
 	// 剩余时间(秒),-1表示取消
 	TimeRemain    int32 `protobuf:"varint,2,opt,name=time_remain,json=timeRemain,proto3" json:"time_remain,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2055,11 +2319,11 @@ func (*KeepSitBro) Descriptor() ([]byte, []int) {
 	return file_niuniu_proto_rawDescGZIP(), []int{21}
 }
 
-func (x *KeepSitBro) GetUid() int64 {
+func (x *KeepSitBro) GetUid() []int64 {
 	if x != nil {
 		return x.Uid
 	}
-	return 0
+	return nil
 }
 
 func (x *KeepSitBro) GetTimeRemain() int32 {
@@ -2324,7 +2588,9 @@ type BetInfo struct {
 	// 下注的玩家ID
 	Uid int64 `protobuf:"varint,4,opt,name=uid,proto3" json:"uid,omitempty"`
 	// 下注玩家的剩余金币
-	Gold          float32 `protobuf:"fixed32,6,opt,name=gold,proto3" json:"gold,omitempty"`
+	Gold float32 `protobuf:"fixed32,6,opt,name=gold,proto3" json:"gold,omitempty"`
+	// 当前玩家在该座位下下注的总数
+	SitBet        int32 `protobuf:"varint,7,opt,name=sit_bet,json=sitBet,proto3" json:"sit_bet,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2397,6 +2663,13 @@ func (x *BetInfo) GetUid() int64 {
 func (x *BetInfo) GetGold() float32 {
 	if x != nil {
 		return x.Gold
+	}
+	return 0
+}
+
+func (x *BetInfo) GetSitBet() int32 {
+	if x != nil {
+		return x.SitBet
 	}
 	return 0
 }
@@ -3058,9 +3331,10 @@ func (x *ShowBro) GetHandResult() *HandResult {
 
 // 结算广播
 type SettleInfo struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Uid     int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
-	WinGold float32                `protobuf:"fixed32,2,opt,name=win_gold,json=winGold,proto3" json:"win_gold,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Uid   int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	// 玩家在某个座位的下注
+	SitBet map[int32]int32 `protobuf:"bytes,2,rep,name=sit_bet,json=sitBet,proto3" json:"sit_bet,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	// 如果 hand_result 为空或者未初始化，表示没有手牌（外围或者本局开始后才坐下）
 	HandResult *HandResult `protobuf:"bytes,3,opt,name=hand_result,json=handResult,proto3" json:"hand_result,omitempty"`
 	// true 手上筹码不足，没有获得全额赔付
@@ -3108,11 +3382,11 @@ func (x *SettleInfo) GetUid() int64 {
 	return 0
 }
 
-func (x *SettleInfo) GetWinGold() float32 {
+func (x *SettleInfo) GetSitBet() map[int32]int32 {
 	if x != nil {
-		return x.WinGold
+		return x.SitBet
 	}
-	return 0
+	return nil
 }
 
 func (x *SettleInfo) GetHandResult() *HandResult {
@@ -3140,6 +3414,8 @@ type SettlementBro struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	BankerUid     int64                  `protobuf:"varint,1,opt,name=banker_uid,json=bankerUid,proto3" json:"banker_uid,omitempty"`
 	Infos         []*SettleInfo          `protobuf:"bytes,2,rep,name=infos,proto3" json:"infos,omitempty"`
+	OutWin        int64                  `protobuf:"varint,3,opt,name=out_win,json=outWin,proto3" json:"out_win,omitempty"`
+	OutLose       int64                  `protobuf:"varint,4,opt,name=out_lose,json=outLose,proto3" json:"out_lose,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3186,6 +3462,20 @@ func (x *SettlementBro) GetInfos() []*SettleInfo {
 		return x.Infos
 	}
 	return nil
+}
+
+func (x *SettlementBro) GetOutWin() int64 {
+	if x != nil {
+		return x.OutWin
+	}
+	return 0
+}
+
+func (x *SettlementBro) GetOutLose() int64 {
+	if x != nil {
+		return x.OutLose
+	}
+	return 0
 }
 
 // 本局开始通知
@@ -3483,6 +3773,1594 @@ func (*HeartBeatRsp) Descriptor() ([]byte, []int) {
 	return file_niuniu_proto_rawDescGZIP(), []int{48}
 }
 
+// 广播给所有玩家需要谁轮庄
+type TurnBankerChooseBro struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Uid           int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnBankerChooseBro) Reset() {
+	*x = TurnBankerChooseBro{}
+	mi := &file_niuniu_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnBankerChooseBro) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnBankerChooseBro) ProtoMessage() {}
+
+func (x *TurnBankerChooseBro) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnBankerChooseBro.ProtoReflect.Descriptor instead.
+func (*TurnBankerChooseBro) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *TurnBankerChooseBro) GetUid() int64 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+// 玩家请求是否接收轮庄
+type TurnBankerReq struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 接受为 true，拒绝为 false
+	Confirm       bool `protobuf:"varint,1,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnBankerReq) Reset() {
+	*x = TurnBankerReq{}
+	mi := &file_niuniu_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnBankerReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnBankerReq) ProtoMessage() {}
+
+func (x *TurnBankerReq) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnBankerReq.ProtoReflect.Descriptor instead.
+func (*TurnBankerReq) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *TurnBankerReq) GetConfirm() bool {
+	if x != nil {
+		return x.Confirm
+	}
+	return false
+}
+
+// 响应
+type TurnBankerRsp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        int32                  `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnBankerRsp) Reset() {
+	*x = TurnBankerRsp{}
+	mi := &file_niuniu_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnBankerRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnBankerRsp) ProtoMessage() {}
+
+func (x *TurnBankerRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnBankerRsp.ProtoReflect.Descriptor instead.
+func (*TurnBankerRsp) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *TurnBankerRsp) GetResult() int32 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
+// 轮庄庄家通知（玩家接受还是拒绝）
+type TurnBankerBro struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Uid           int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	Confirm       bool                   `protobuf:"varint,2,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnBankerBro) Reset() {
+	*x = TurnBankerBro{}
+	mi := &file_niuniu_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnBankerBro) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnBankerBro) ProtoMessage() {}
+
+func (x *TurnBankerBro) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnBankerBro.ProtoReflect.Descriptor instead.
+func (*TurnBankerBro) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *TurnBankerBro) GetUid() int64 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *TurnBankerBro) GetConfirm() bool {
+	if x != nil {
+		return x.Confirm
+	}
+	return false
+}
+
+type SendEmojiReq struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 发送对象
+	Receiver int64 `protobuf:"varint,1,opt,name=receiver,proto3" json:"receiver,omitempty"`
+	// 表情ID
+	EmojiId       int32 `protobuf:"varint,2,opt,name=emoji_id,json=emojiId,proto3" json:"emoji_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendEmojiReq) Reset() {
+	*x = SendEmojiReq{}
+	mi := &file_niuniu_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendEmojiReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendEmojiReq) ProtoMessage() {}
+
+func (x *SendEmojiReq) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendEmojiReq.ProtoReflect.Descriptor instead.
+func (*SendEmojiReq) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *SendEmojiReq) GetReceiver() int64 {
+	if x != nil {
+		return x.Receiver
+	}
+	return 0
+}
+
+func (x *SendEmojiReq) GetEmojiId() int32 {
+	if x != nil {
+		return x.EmojiId
+	}
+	return 0
+}
+
+type SendEmojiRsp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        int32                  `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendEmojiRsp) Reset() {
+	*x = SendEmojiRsp{}
+	mi := &file_niuniu_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendEmojiRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendEmojiRsp) ProtoMessage() {}
+
+func (x *SendEmojiRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendEmojiRsp.ProtoReflect.Descriptor instead.
+func (*SendEmojiRsp) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *SendEmojiRsp) GetResult() int32 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
+type SendEmojiBro struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 发送人
+	Sender int64 `protobuf:"varint,1,opt,name=sender,proto3" json:"sender,omitempty"`
+	// 发送对象
+	Receiver int64 `protobuf:"varint,2,opt,name=receiver,proto3" json:"receiver,omitempty"`
+	// 表情ID
+	EmojiId       int32 `protobuf:"varint,3,opt,name=emoji_id,json=emojiId,proto3" json:"emoji_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendEmojiBro) Reset() {
+	*x = SendEmojiBro{}
+	mi := &file_niuniu_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendEmojiBro) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendEmojiBro) ProtoMessage() {}
+
+func (x *SendEmojiBro) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendEmojiBro.ProtoReflect.Descriptor instead.
+func (*SendEmojiBro) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *SendEmojiBro) GetSender() int64 {
+	if x != nil {
+		return x.Sender
+	}
+	return 0
+}
+
+func (x *SendEmojiBro) GetReceiver() int64 {
+	if x != nil {
+		return x.Receiver
+	}
+	return 0
+}
+
+func (x *SendEmojiBro) GetEmojiId() int32 {
+	if x != nil {
+		return x.EmojiId
+	}
+	return 0
+}
+
+type SendTextReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendTextReq) Reset() {
+	*x = SendTextReq{}
+	mi := &file_niuniu_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendTextReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendTextReq) ProtoMessage() {}
+
+func (x *SendTextReq) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendTextReq.ProtoReflect.Descriptor instead.
+func (*SendTextReq) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *SendTextReq) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type SendTextRsp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        int32                  `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendTextRsp) Reset() {
+	*x = SendTextRsp{}
+	mi := &file_niuniu_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendTextRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendTextRsp) ProtoMessage() {}
+
+func (x *SendTextRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendTextRsp.ProtoReflect.Descriptor instead.
+func (*SendTextRsp) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *SendTextRsp) GetResult() int32 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
+type SendTextBro struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sender        int64                  `protobuf:"varint,1,opt,name=sender,proto3" json:"sender,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendTextBro) Reset() {
+	*x = SendTextBro{}
+	mi := &file_niuniu_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendTextBro) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendTextBro) ProtoMessage() {}
+
+func (x *SendTextBro) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendTextBro.ProtoReflect.Descriptor instead.
+func (*SendTextBro) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *SendTextBro) GetSender() int64 {
+	if x != nil {
+		return x.Sender
+	}
+	return 0
+}
+
+func (x *SendTextBro) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type SetImMuteReq struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 被屏蔽的玩家
+	TargetUid int64 `protobuf:"varint,1,opt,name=target_uid,json=targetUid,proto3" json:"target_uid,omitempty"`
+	// true 屏蔽，false 取消屏蔽
+	Muted         bool `protobuf:"varint,2,opt,name=muted,proto3" json:"muted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetImMuteReq) Reset() {
+	*x = SetImMuteReq{}
+	mi := &file_niuniu_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetImMuteReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetImMuteReq) ProtoMessage() {}
+
+func (x *SetImMuteReq) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetImMuteReq.ProtoReflect.Descriptor instead.
+func (*SetImMuteReq) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *SetImMuteReq) GetTargetUid() int64 {
+	if x != nil {
+		return x.TargetUid
+	}
+	return 0
+}
+
+func (x *SetImMuteReq) GetMuted() bool {
+	if x != nil {
+		return x.Muted
+	}
+	return false
+}
+
+type SetImMuteRsp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 0 成功
+	// 1 当前玩家不存在
+	// 2 目标玩家不存在
+	// 3 不能屏蔽自己
+	// 4 Redis同步失败
+	Result        int32   `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	TargetUid     int64   `protobuf:"varint,2,opt,name=target_uid,json=targetUid,proto3" json:"target_uid,omitempty"`
+	Muted         bool    `protobuf:"varint,3,opt,name=muted,proto3" json:"muted,omitempty"`
+	ImMuteUids    []int64 `protobuf:"varint,4,rep,packed,name=im_mute_uids,json=imMuteUids,proto3" json:"im_mute_uids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetImMuteRsp) Reset() {
+	*x = SetImMuteRsp{}
+	mi := &file_niuniu_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetImMuteRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetImMuteRsp) ProtoMessage() {}
+
+func (x *SetImMuteRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetImMuteRsp.ProtoReflect.Descriptor instead.
+func (*SetImMuteRsp) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *SetImMuteRsp) GetResult() int32 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
+func (x *SetImMuteRsp) GetTargetUid() int64 {
+	if x != nil {
+		return x.TargetUid
+	}
+	return 0
+}
+
+func (x *SetImMuteRsp) GetMuted() bool {
+	if x != nil {
+		return x.Muted
+	}
+	return false
+}
+
+func (x *SetImMuteRsp) GetImMuteUids() []int64 {
+	if x != nil {
+		return x.ImMuteUids
+	}
+	return nil
+}
+
+type SendRedPacketReq struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 接收对象
+	Receiver int64 `protobuf:"varint,1,opt,name=receiver,proto3" json:"receiver,omitempty"`
+	// 红包金额
+	Amount        int32 `protobuf:"varint,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendRedPacketReq) Reset() {
+	*x = SendRedPacketReq{}
+	mi := &file_niuniu_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendRedPacketReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendRedPacketReq) ProtoMessage() {}
+
+func (x *SendRedPacketReq) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendRedPacketReq.ProtoReflect.Descriptor instead.
+func (*SendRedPacketReq) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *SendRedPacketReq) GetReceiver() int64 {
+	if x != nil {
+		return x.Receiver
+	}
+	return 0
+}
+
+func (x *SendRedPacketReq) GetAmount() int32 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+type SendRedPacketRsp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 0成功，负数为房间内参数错误，正数为红包服务错误
+	Result        int32  `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	Msg           string `protobuf:"bytes,2,opt,name=msg,proto3" json:"msg,omitempty"`
+	Receiver      int64  `protobuf:"varint,3,opt,name=receiver,proto3" json:"receiver,omitempty"`
+	Amount        int32  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendRedPacketRsp) Reset() {
+	*x = SendRedPacketRsp{}
+	mi := &file_niuniu_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendRedPacketRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendRedPacketRsp) ProtoMessage() {}
+
+func (x *SendRedPacketRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendRedPacketRsp.ProtoReflect.Descriptor instead.
+func (*SendRedPacketRsp) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *SendRedPacketRsp) GetResult() int32 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
+func (x *SendRedPacketRsp) GetMsg() string {
+	if x != nil {
+		return x.Msg
+	}
+	return ""
+}
+
+func (x *SendRedPacketRsp) GetReceiver() int64 {
+	if x != nil {
+		return x.Receiver
+	}
+	return 0
+}
+
+func (x *SendRedPacketRsp) GetAmount() int32 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+type SendRedPacketBro struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 发送人
+	Sender int64 `protobuf:"varint,1,opt,name=sender,proto3" json:"sender,omitempty"`
+	// 接收对象
+	Receiver int64 `protobuf:"varint,2,opt,name=receiver,proto3" json:"receiver,omitempty"`
+	// 红包金额
+	Amount        int32 `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendRedPacketBro) Reset() {
+	*x = SendRedPacketBro{}
+	mi := &file_niuniu_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendRedPacketBro) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendRedPacketBro) ProtoMessage() {}
+
+func (x *SendRedPacketBro) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendRedPacketBro.ProtoReflect.Descriptor instead.
+func (*SendRedPacketBro) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *SendRedPacketBro) GetSender() int64 {
+	if x != nil {
+		return x.Sender
+	}
+	return 0
+}
+
+func (x *SendRedPacketBro) GetReceiver() int64 {
+	if x != nil {
+		return x.Receiver
+	}
+	return 0
+}
+
+func (x *SendRedPacketBro) GetAmount() int32 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+// 买入
+type BuyInReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Num           int32                  `protobuf:"varint,1,opt,name=num,proto3" json:"num,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuyInReq) Reset() {
+	*x = BuyInReq{}
+	mi := &file_niuniu_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuyInReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuyInReq) ProtoMessage() {}
+
+func (x *BuyInReq) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuyInReq.ProtoReflect.Descriptor instead.
+func (*BuyInReq) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *BuyInReq) GetNum() int32 {
+	if x != nil {
+		return x.Num
+	}
+	return 0
+}
+
+type BuyInRsp struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Result int32                  `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	// 桌上筹码
+	Gold int32 `protobuf:"varint,2,opt,name=gold,proto3" json:"gold,omitempty"`
+	// 暂存筹码
+	StashGold int32 `protobuf:"varint,3,opt,name=stash_gold,json=stashGold,proto3" json:"stash_gold,omitempty"`
+	// 剩余筹码
+	RemainGold    int32 `protobuf:"varint,4,opt,name=remain_gold,json=remainGold,proto3" json:"remain_gold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuyInRsp) Reset() {
+	*x = BuyInRsp{}
+	mi := &file_niuniu_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuyInRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuyInRsp) ProtoMessage() {}
+
+func (x *BuyInRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuyInRsp.ProtoReflect.Descriptor instead.
+func (*BuyInRsp) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *BuyInRsp) GetResult() int32 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
+func (x *BuyInRsp) GetGold() int32 {
+	if x != nil {
+		return x.Gold
+	}
+	return 0
+}
+
+func (x *BuyInRsp) GetStashGold() int32 {
+	if x != nil {
+		return x.StashGold
+	}
+	return 0
+}
+
+func (x *BuyInRsp) GetRemainGold() int32 {
+	if x != nil {
+		return x.RemainGold
+	}
+	return 0
+}
+
+type BuyInBro struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Uid           int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	Num           int32                  `protobuf:"varint,2,opt,name=num,proto3" json:"num,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuyInBro) Reset() {
+	*x = BuyInBro{}
+	mi := &file_niuniu_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuyInBro) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuyInBro) ProtoMessage() {}
+
+func (x *BuyInBro) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuyInBro.ProtoReflect.Descriptor instead.
+func (*BuyInBro) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *BuyInBro) GetUid() int64 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *BuyInBro) GetNum() int32 {
+	if x != nil {
+		return x.Num
+	}
+	return 0
+}
+
+// 撤码
+type RetrieveReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Num           int32                  `protobuf:"varint,1,opt,name=num,proto3" json:"num,omitempty"`
+	Auto          bool                   `protobuf:"varint,2,opt,name=auto,proto3" json:"auto,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetrieveReq) Reset() {
+	*x = RetrieveReq{}
+	mi := &file_niuniu_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetrieveReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetrieveReq) ProtoMessage() {}
+
+func (x *RetrieveReq) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetrieveReq.ProtoReflect.Descriptor instead.
+func (*RetrieveReq) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *RetrieveReq) GetNum() int32 {
+	if x != nil {
+		return x.Num
+	}
+	return 0
+}
+
+func (x *RetrieveReq) GetAuto() bool {
+	if x != nil {
+		return x.Auto
+	}
+	return false
+}
+
+type RetrieveRsp struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Result int32                  `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	// 1已经成功，2下一局开始执行撤码
+	Status        int32 `protobuf:"varint,2,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetrieveRsp) Reset() {
+	*x = RetrieveRsp{}
+	mi := &file_niuniu_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetrieveRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetrieveRsp) ProtoMessage() {}
+
+func (x *RetrieveRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetrieveRsp.ProtoReflect.Descriptor instead.
+func (*RetrieveRsp) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *RetrieveRsp) GetResult() int32 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
+func (x *RetrieveRsp) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+type RetrieveInfo struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Uid   int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	// 桌上筹码
+	Gold int32 `protobuf:"varint,2,opt,name=gold,proto3" json:"gold,omitempty"`
+	// 暂存区筹码
+	StashGold     int32 `protobuf:"varint,3,opt,name=stash_gold,json=stashGold,proto3" json:"stash_gold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetrieveInfo) Reset() {
+	*x = RetrieveInfo{}
+	mi := &file_niuniu_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetrieveInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetrieveInfo) ProtoMessage() {}
+
+func (x *RetrieveInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetrieveInfo.ProtoReflect.Descriptor instead.
+func (*RetrieveInfo) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *RetrieveInfo) GetUid() int64 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *RetrieveInfo) GetGold() int32 {
+	if x != nil {
+		return x.Gold
+	}
+	return 0
+}
+
+func (x *RetrieveInfo) GetStashGold() int32 {
+	if x != nil {
+		return x.StashGold
+	}
+	return 0
+}
+
+type RetrieveBro struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	List          []*RetrieveInfo        `protobuf:"bytes,1,rep,name=list,proto3" json:"list,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetrieveBro) Reset() {
+	*x = RetrieveBro{}
+	mi := &file_niuniu_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetrieveBro) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetrieveBro) ProtoMessage() {}
+
+func (x *RetrieveBro) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetrieveBro.ProtoReflect.Descriptor instead.
+func (*RetrieveBro) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *RetrieveBro) GetList() []*RetrieveInfo {
+	if x != nil {
+		return x.List
+	}
+	return nil
+}
+
+type RetrieveFailNot struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 1自动撤码筹码不足，2手动撤码筹码不足
+	Status        int32 `protobuf:"varint,1,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetrieveFailNot) Reset() {
+	*x = RetrieveFailNot{}
+	mi := &file_niuniu_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetrieveFailNot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetrieveFailNot) ProtoMessage() {}
+
+func (x *RetrieveFailNot) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetrieveFailNot.ProtoReflect.Descriptor instead.
+func (*RetrieveFailNot) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *RetrieveFailNot) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+// ↓↓↓↓↓↓↓↓↓↓ 德州相关 ↓↓↓↓↓↓↓↓↓↓
+type RoomInfo struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	RoomId string                 `protobuf:"bytes,1,opt,name=room_id,json=roomId,proto3" json:"room_id,omitempty"`
+	// 房间名称
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// 最大座位
+	MaxSit int32 `protobuf:"varint,3,opt,name=max_sit,json=maxSit,proto3" json:"max_sit,omitempty"`
+	// 坐人的座位数
+	UseSit int32 `protobuf:"varint,4,opt,name=use_sit,json=useSit,proto3" json:"use_sit,omitempty"`
+	// 结束时间(unix time)
+	CloseTime int64 `protobuf:"varint,5,opt,name=close_time,json=closeTime,proto3" json:"close_time,omitempty"`
+	// 最小下注
+	LowBet int32 `protobuf:"varint,6,opt,name=low_bet,json=lowBet,proto3" json:"low_bet,omitempty"`
+	// 庄家模式，1抢庄，2固定庄，3轮庄，4上庄，5通比 (目前只有轮庄)
+	BankerMode int32 `protobuf:"varint,7,opt,name=banker_mode,json=bankerMode,proto3" json:"banker_mode,omitempty"`
+	// 轮庄局数
+	MaxTurnRound int32 `protobuf:"varint,8,opt,name=max_turn_round,json=maxTurnRound,proto3" json:"max_turn_round,omitempty"`
+	// 游戏id
+	GameId int32 `protobuf:"varint,9,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"`
+	// 开桌人数
+	MinPlayer int32 `protobuf:"varint,10,opt,name=min_player,json=minPlayer,proto3" json:"min_player,omitempty"`
+	// 进入门槛
+	EnterGold int32 `protobuf:"varint,11,opt,name=enter_gold,json=enterGold,proto3" json:"enter_gold,omitempty"`
+	// 创建者
+	Creator int64 `protobuf:"varint,12,opt,name=creator,proto3" json:"creator,omitempty"`
+	// 是否是私人房
+	HasPassword   bool `protobuf:"varint,13,opt,name=has_password,json=hasPassword,proto3" json:"has_password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RoomInfo) Reset() {
+	*x = RoomInfo{}
+	mi := &file_niuniu_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RoomInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RoomInfo) ProtoMessage() {}
+
+func (x *RoomInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RoomInfo.ProtoReflect.Descriptor instead.
+func (*RoomInfo) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *RoomInfo) GetRoomId() string {
+	if x != nil {
+		return x.RoomId
+	}
+	return ""
+}
+
+func (x *RoomInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RoomInfo) GetMaxSit() int32 {
+	if x != nil {
+		return x.MaxSit
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetUseSit() int32 {
+	if x != nil {
+		return x.UseSit
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetCloseTime() int64 {
+	if x != nil {
+		return x.CloseTime
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetLowBet() int32 {
+	if x != nil {
+		return x.LowBet
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetBankerMode() int32 {
+	if x != nil {
+		return x.BankerMode
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetMaxTurnRound() int32 {
+	if x != nil {
+		return x.MaxTurnRound
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetGameId() int32 {
+	if x != nil {
+		return x.GameId
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetMinPlayer() int32 {
+	if x != nil {
+		return x.MinPlayer
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetEnterGold() int32 {
+	if x != nil {
+		return x.EnterGold
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetCreator() int64 {
+	if x != nil {
+		return x.Creator
+	}
+	return 0
+}
+
+func (x *RoomInfo) GetHasPassword() bool {
+	if x != nil {
+		return x.HasPassword
+	}
+	return false
+}
+
+// main_cmd:263,sub_cmd:120
+// 这个协议的字段和德州的 Ruq_Logon 同名字段含义一样
+type GetClubNiuNiuRoomReq struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Token string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// 俱乐部id
+	ClubId int32 `protobuf:"varint,2,opt,name=club_id,json=clubId,proto3" json:"club_id,omitempty"`
+	// 开始索引
+	Index int32 `protobuf:"varint,3,opt,name=index,proto3" json:"index,omitempty"`
+	// 数量
+	Count         int32 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClubNiuNiuRoomReq) Reset() {
+	*x = GetClubNiuNiuRoomReq{}
+	mi := &file_niuniu_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClubNiuNiuRoomReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClubNiuNiuRoomReq) ProtoMessage() {}
+
+func (x *GetClubNiuNiuRoomReq) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClubNiuNiuRoomReq.ProtoReflect.Descriptor instead.
+func (*GetClubNiuNiuRoomReq) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *GetClubNiuNiuRoomReq) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *GetClubNiuNiuRoomReq) GetClubId() int32 {
+	if x != nil {
+		return x.ClubId
+	}
+	return 0
+}
+
+func (x *GetClubNiuNiuRoomReq) GetIndex() int32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *GetClubNiuNiuRoomReq) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// main_cmd:263,sub_cmd:121
+type GetClubNiuNiuRoomRsp struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Result   int32                  `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	RoomList []*RoomInfo            `protobuf:"bytes,2,rep,name=room_list,json=roomList,proto3" json:"room_list,omitempty"`
+	// 开始索引
+	Index int32 `protobuf:"varint,3,opt,name=index,proto3" json:"index,omitempty"`
+	// 数量
+	Count         int32 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClubNiuNiuRoomRsp) Reset() {
+	*x = GetClubNiuNiuRoomRsp{}
+	mi := &file_niuniu_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClubNiuNiuRoomRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClubNiuNiuRoomRsp) ProtoMessage() {}
+
+func (x *GetClubNiuNiuRoomRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClubNiuNiuRoomRsp.ProtoReflect.Descriptor instead.
+func (*GetClubNiuNiuRoomRsp) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *GetClubNiuNiuRoomRsp) GetResult() int32 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
+func (x *GetClubNiuNiuRoomRsp) GetRoomList() []*RoomInfo {
+	if x != nil {
+		return x.RoomList
+	}
+	return nil
+}
+
+func (x *GetClubNiuNiuRoomRsp) GetIndex() int32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *GetClubNiuNiuRoomRsp) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// main_cmd:263,sub_cmd:122
+type ClubRoomInfoNot struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	RoomId string                 `protobuf:"bytes,1,opt,name=room_id,json=roomId,proto3" json:"room_id,omitempty"`
+	// room_create,room_update,room_delete
+	Type string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	// 房间相关信息（如果是删除，这里为空）
+	RoomInfo      *RoomInfo `protobuf:"bytes,3,opt,name=room_info,json=roomInfo,proto3" json:"room_info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClubRoomInfoNot) Reset() {
+	*x = ClubRoomInfoNot{}
+	mi := &file_niuniu_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClubRoomInfoNot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClubRoomInfoNot) ProtoMessage() {}
+
+func (x *ClubRoomInfoNot) ProtoReflect() protoreflect.Message {
+	mi := &file_niuniu_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClubRoomInfoNot.ProtoReflect.Descriptor instead.
+func (*ClubRoomInfoNot) Descriptor() ([]byte, []int) {
+	return file_niuniu_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *ClubRoomInfoNot) GetRoomId() string {
+	if x != nil {
+		return x.RoomId
+	}
+	return ""
+}
+
+func (x *ClubRoomInfoNot) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *ClubRoomInfoNot) GetRoomInfo() *RoomInfo {
+	if x != nil {
+		return x.RoomInfo
+	}
+	return nil
+}
+
 var File_niuniu_proto protoreflect.FileDescriptor
 
 const file_niuniu_proto_rawDesc = "" +
@@ -3500,14 +5378,14 @@ const file_niuniu_proto_rawDesc = "" +
 	"multiplier\x18\x02 \x01(\x02R\n" +
 	"multiplier\x121\n" +
 	"\vsorted_card\x18\x03 \x01(\v2\x10.proto.HandCardsR\n" +
-	"sortedCard\"\x9b\x03\n" +
+	"sortedCard\"\xa2\x04\n" +
 	"\n" +
 	"PlayerInfo\x12\x10\n" +
 	"\x03bet\x18\x01 \x01(\x05R\x03bet\x12\x12\n" +
 	"\x04gold\x18\x02 \x01(\x02R\x04gold\x12\x10\n" +
 	"\x03sit\x18\x03 \x01(\x05R\x03sit\x12\x1a\n" +
-	"\bnickname\x18\x04 \x01(\tR\bnickname\x12\x18\n" +
-	"\aheadurl\x18\x05 \x01(\tR\aheadurl\x126\n" +
+	"\bnickname\x18\x04 \x01(\tR\bnickname\x12\x17\n" +
+	"\ahead_id\x18\x05 \x01(\x05R\x06headId\x126\n" +
 	"\asit_bet\x18\x06 \x03(\v2\x1d.proto.PlayerInfo.SitBetEntryR\x06sitBet\x12!\n" +
 	"\x05cards\x18\a \x03(\v2\v.proto.CardR\x05cards\x12\x1b\n" +
 	"\tis_online\x18\b \x01(\bR\bisOnline\x12\x10\n" +
@@ -3515,10 +5393,16 @@ const file_niuniu_proto_rawDesc = "" +
 	"\vhand_result\x18\n" +
 	" \x01(\v2\x11.proto.HandResultR\n" +
 	"handResult\x12&\n" +
-	"\x0fkeep_sit_remain\x18\v \x01(\x05R\rkeepSitRemain\x1a9\n" +
+	"\x0fkeep_sit_remain\x18\v \x01(\x05R\rkeepSitRemain\x12!\n" +
+	"\fbuyin_remain\x18\f \x01(\x05R\vbuyinRemain\x12\x1d\n" +
+	"\n" +
+	"stash_gold\x18\r \x01(\x05R\tstashGold\x12\x1f\n" +
+	"\vremain_gold\x18\x0e \x01(\x05R\n" +
+	"remainGold\x12#\n" +
+	"\rauto_retrieve\x18\x0f \x01(\bR\fautoRetrieve\x1a9\n" +
 	"\vSitBetEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x8e\x05\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xc0\x06\n" +
 	"\n" +
 	"GameConfig\x120\n" +
 	"\vbanker_mode\x18\x01 \x01(\x0e2\x0f.proto.GameModeR\n" +
@@ -3534,9 +5418,9 @@ const file_niuniu_proto_rawDesc = "" +
 	"bankerGold\x12!\n" +
 	"\fcan_retrieve\x18\t \x01(\bR\vcanRetrieve\x12\x1e\n" +
 	"\vcan_mi_card\x18\n" +
-	" \x01(\bR\tcanMiCard\x12\x17\n" +
-	"\aban_ips\x18\v \x03(\tR\x06banIps\x12\x1a\n" +
-	"\bmultiple\x18\f \x03(\x02R\bmultiple\x12$\n" +
+	" \x01(\bR\tcanMiCard\x12*\n" +
+	"\x11leave_banker_gold\x18\v \x01(\x05R\x0fleaveBankerGold\x12\x17\n" +
+	"\asit_bet\x18\f \x01(\x05R\x06sitBet\x12$\n" +
 	"\x0emax_turn_round\x18\r \x01(\x05R\fmaxTurnRound\x12\x17\n" +
 	"\alow_bet\x18\x0e \x01(\x05R\x06lowBet\x12 \n" +
 	"\flow_mark_sit\x18\x0f \x01(\x05R\n" +
@@ -3545,13 +5429,20 @@ const file_niuniu_proto_rawDesc = "" +
 	"\n" +
 	"min_player\x18\x11 \x01(\x05R\tminPlayer\x12\x1d\n" +
 	"\n" +
-	"max_player\x18\x12 \x01(\x05R\tmaxPlayer\x12\x12\n" +
-	"\x04bets\x18\x13 \x03(\x05R\x04bets\x12\x17\n" +
+	"max_player\x18\x12 \x01(\x05R\tmaxPlayer\x12\x17\n" +
 	"\amax_sit\x18\x14 \x01(\x05R\x06maxSit\x12\x1b\n" +
-	"\troom_last\x18\x15 \x01(\x05R\broomLast\"S\n" +
+	"\troom_last\x18\x15 \x01(\x05R\broomLast\x12\x1a\n" +
+	"\bpassword\x18\x16 \x01(\tR\bpassword\x12\x17\n" +
+	"\amax_bet\x18\x17 \x01(\x05R\x06maxBet\x12!\n" +
+	"\fenable_voice\x18\x18 \x01(\bR\venableVoice\x12\x19\n" +
+	"\bfee_rate\x18\x19 \x01(\x05R\afeeRate\x12\x1c\n" +
+	"\n" +
+	"min_buy_in\x18\x1a \x01(\x05R\bminBuyIn\x12#\n" +
+	"\rretrieve_gold\x18\x1b \x01(\x05R\fretrieveGold\"g\n" +
 	"\rCreateRoomReq\x12\x17\n" +
 	"\aroom_id\x18\x01 \x01(\tR\x06roomId\x12)\n" +
-	"\x06config\x18\x02 \x01(\v2\x11.proto.GameConfigR\x06config\"@\n" +
+	"\x06config\x18\x02 \x01(\v2\x11.proto.GameConfigR\x06config\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"@\n" +
 	"\rCreateRoomRsp\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\x12\x17\n" +
 	"\aroom_id\x18\x02 \x01(\tR\x06roomId\"C\n" +
@@ -3561,12 +5452,14 @@ const file_niuniu_proto_rawDesc = "" +
 	"\rDeleteRoomRsp\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\"(\n" +
 	"\rDeleteRoomBro\x12\x17\n" +
-	"\aroom_id\x18\x01 \x01(\tR\x06roomId\"^\n" +
+	"\aroom_id\x18\x01 \x01(\tR\x06roomId\"\x94\x01\n" +
 	"\aJoinReq\x12\x17\n" +
 	"\aroom_id\x18\x01 \x01(\tR\x06roomId\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\x03R\x03uid\x12\x14\n" +
 	"\x05token\x18\x03 \x01(\tR\x05token\x12\x12\n" +
-	"\x04gold\x18\x04 \x01(\x05R\x04gold\"\xf9\x03\n" +
+	"\x04gold\x18\x04 \x01(\x05R\x04gold\x12\x17\n" +
+	"\ahead_id\x18\x05 \x01(\x05R\x06headId\x12\x1b\n" +
+	"\tnick_name\x18\x06 \x01(\tR\bnickName\"\xf2\x04\n" +
 	"\aJoinRsp\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\x12&\n" +
 	"\x05stage\x18\x02 \x01(\x0e2\x10.proto.GameStageR\x05stage\x12+\n" +
@@ -3581,7 +5474,14 @@ const file_niuniu_proto_rawDesc = "" +
 	" \x03(\v2\x11.proto.SettleInfoR\n" +
 	"settleInfo\x12 \n" +
 	"\fis_mid_stand\x18\v \x01(\bR\n" +
-	"isMidStand\x1a;\n" +
+	"isMidStand\x12\x19\n" +
+	"\bim_token\x18\f \x01(\tR\aimToken\x12 \n" +
+	"\fim_mute_uids\x18\r \x03(\x03R\n" +
+	"imMuteUids\x12\x1c\n" +
+	"\n" +
+	"im_room_id\x18\x0e \x01(\tR\bimRoomId\x12\x1c\n" +
+	"\n" +
+	"im_app_key\x18\x0f \x01(\tR\bimAppKey\x1a;\n" +
 	"\rTotalBetEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"4\n" +
@@ -3595,14 +5495,17 @@ const file_niuniu_proto_rawDesc = "" +
 	"\x03uid\x18\x01 \x03(\x03R\x03uid\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\x05R\x06status\"\x1a\n" +
 	"\x06SitReq\x12\x10\n" +
-	"\x03sit\x18\x01 \x01(\x05R\x03sit\"8\n" +
+	"\x03sit\x18\x01 \x01(\x05R\x03sit\"J\n" +
 	"\x06SitRsp\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\x05R\x06status\"D\n" +
+	"\x06status\x18\x02 \x01(\x05R\x06status\x12\x10\n" +
+	"\x03sit\x18\x03 \x01(\x05R\x03sit\"}\n" +
 	"\x06SitBro\x12\x10\n" +
 	"\x03uid\x18\x01 \x03(\x03R\x03uid\x12\x10\n" +
 	"\x03sit\x18\x02 \x01(\x05R\x03sit\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\x05R\x06reason\"'\n" +
+	"\x06reason\x18\x03 \x01(\x05R\x06reason\x12#\n" +
+	"\rbuying_remain\x18\x04 \x01(\x05R\fbuyingRemain\x12\x12\n" +
+	"\x04gold\x18\x05 \x01(\x05R\x04gold\"'\n" +
 	"\n" +
 	"KeepSitReq\x12\x19\n" +
 	"\bis_stand\x18\x01 \x01(\bR\aisStand\"$\n" +
@@ -3611,7 +5514,7 @@ const file_niuniu_proto_rawDesc = "" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\"?\n" +
 	"\n" +
 	"KeepSitBro\x12\x10\n" +
-	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x1f\n" +
+	"\x03uid\x18\x01 \x03(\x03R\x03uid\x12\x1f\n" +
 	"\vtime_remain\x18\x02 \x01(\x05R\n" +
 	"timeRemain\" \n" +
 	"\bReadyReq\x12\x14\n" +
@@ -3625,14 +5528,15 @@ const file_niuniu_proto_rawDesc = "" +
 	"\x03sit\x18\x02 \x01(\x05R\x03sit\x12\x10\n" +
 	"\x03bet\x18\x03 \x01(\x05R\x03bet\" \n" +
 	"\x06BetRsp\x12\x16\n" +
-	"\x06result\x18\x01 \x01(\x05R\x06result\"\x8b\x01\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\"\xa4\x01\n" +
 	"\aBetInfo\x12\x10\n" +
 	"\x03sit\x18\x01 \x01(\x05R\x03sit\x12\x10\n" +
 	"\x03bet\x18\x05 \x01(\x05R\x03bet\x12\x19\n" +
 	"\bxian_bet\x18\x02 \x01(\x05R\axianBet\x12\x1b\n" +
 	"\ttotal_bet\x18\x03 \x01(\x05R\btotalBet\x12\x10\n" +
 	"\x03uid\x18\x04 \x01(\x03R\x03uid\x12\x12\n" +
-	"\x04gold\x18\x06 \x01(\x02R\x04gold\"{\n" +
+	"\x04gold\x18\x06 \x01(\x02R\x04gold\x12\x17\n" +
+	"\asit_bet\x18\a \x01(\x05R\x06sitBet\"{\n" +
 	"\x06BetBro\x12\"\n" +
 	"\x04list\x18\x01 \x03(\v2\x0e.proto.BetInfoR\x04list\x12\"\n" +
 	"\rbet_high_mark\x18\x02 \x01(\x05R\vbetHighMark\x12)\n" +
@@ -3675,20 +5579,25 @@ const file_niuniu_proto_rawDesc = "" +
 	"\aShowBro\x12\x10\n" +
 	"\x03uid\x18\x01 \x01(\x03R\x03uid\x122\n" +
 	"\vhand_result\x18\x02 \x01(\v2\x11.proto.HandResultR\n" +
-	"handResult\"\xa0\x01\n" +
+	"handResult\"\xf8\x01\n" +
 	"\n" +
 	"SettleInfo\x12\x10\n" +
-	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x19\n" +
-	"\bwin_gold\x18\x02 \x01(\x02R\awinGold\x122\n" +
+	"\x03uid\x18\x01 \x01(\x03R\x03uid\x126\n" +
+	"\asit_bet\x18\x02 \x03(\v2\x1d.proto.SettleInfo.SitBetEntryR\x06sitBet\x122\n" +
 	"\vhand_result\x18\x03 \x01(\v2\x11.proto.HandResultR\n" +
 	"handResult\x12\x1d\n" +
 	"\n" +
 	"actual_win\x18\x04 \x01(\bR\tactualWin\x12\x12\n" +
-	"\x04gold\x18\x05 \x01(\x02R\x04gold\"W\n" +
+	"\x04gold\x18\x05 \x01(\x02R\x04gold\x1a9\n" +
+	"\vSitBetEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x8b\x01\n" +
 	"\rSettlementBro\x12\x1d\n" +
 	"\n" +
 	"banker_uid\x18\x01 \x01(\x03R\tbankerUid\x12'\n" +
-	"\x05infos\x18\x02 \x03(\v2\x11.proto.SettleInfoR\x05infos\"\x8b\x01\n" +
+	"\x05infos\x18\x02 \x03(\v2\x11.proto.SettleInfoR\x05infos\x12\x17\n" +
+	"\aout_win\x18\x03 \x01(\x03R\x06outWin\x12\x19\n" +
+	"\bout_lose\x18\x04 \x01(\x03R\aoutLose\"\x8b\x01\n" +
 	"\fNextRoundBro\x12\x14\n" +
 	"\x05round\x18\x01 \x01(\x05R\x05round\x12\x16\n" +
 	"\x06banker\x18\x02 \x01(\x03R\x06banker\x12\"\n" +
@@ -3703,10 +5612,119 @@ const file_niuniu_proto_rawDesc = "" +
 	"\x0fCardDispatchRsp\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\"\x0e\n" +
 	"\fHeartBeatReq\"\x0e\n" +
-	"\fHeartBeatRsp*/\n" +
+	"\fHeartBeatRsp\"'\n" +
+	"\x13TurnBankerChooseBro\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\x03R\x03uid\")\n" +
+	"\rTurnBankerReq\x12\x18\n" +
+	"\aconfirm\x18\x01 \x01(\bR\aconfirm\"'\n" +
+	"\rTurnBankerRsp\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\";\n" +
+	"\rTurnBankerBro\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x18\n" +
+	"\aconfirm\x18\x02 \x01(\bR\aconfirm\"E\n" +
+	"\fSendEmojiReq\x12\x1a\n" +
+	"\breceiver\x18\x01 \x01(\x03R\breceiver\x12\x19\n" +
+	"\bemoji_id\x18\x02 \x01(\x05R\aemojiId\"&\n" +
+	"\fSendEmojiRsp\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\"]\n" +
+	"\fSendEmojiBro\x12\x16\n" +
+	"\x06sender\x18\x01 \x01(\x03R\x06sender\x12\x1a\n" +
+	"\breceiver\x18\x02 \x01(\x03R\breceiver\x12\x19\n" +
+	"\bemoji_id\x18\x03 \x01(\x05R\aemojiId\"!\n" +
+	"\vSendTextReq\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"%\n" +
+	"\vSendTextRsp\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\"9\n" +
+	"\vSendTextBro\x12\x16\n" +
+	"\x06sender\x18\x01 \x01(\x03R\x06sender\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"C\n" +
+	"\fSetImMuteReq\x12\x1d\n" +
+	"\n" +
+	"target_uid\x18\x01 \x01(\x03R\ttargetUid\x12\x14\n" +
+	"\x05muted\x18\x02 \x01(\bR\x05muted\"}\n" +
+	"\fSetImMuteRsp\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\x12\x1d\n" +
+	"\n" +
+	"target_uid\x18\x02 \x01(\x03R\ttargetUid\x12\x14\n" +
+	"\x05muted\x18\x03 \x01(\bR\x05muted\x12 \n" +
+	"\fim_mute_uids\x18\x04 \x03(\x03R\n" +
+	"imMuteUids\"F\n" +
+	"\x10SendRedPacketReq\x12\x1a\n" +
+	"\breceiver\x18\x01 \x01(\x03R\breceiver\x12\x16\n" +
+	"\x06amount\x18\x02 \x01(\x05R\x06amount\"p\n" +
+	"\x10SendRedPacketRsp\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\x12\x10\n" +
+	"\x03msg\x18\x02 \x01(\tR\x03msg\x12\x1a\n" +
+	"\breceiver\x18\x03 \x01(\x03R\breceiver\x12\x16\n" +
+	"\x06amount\x18\x04 \x01(\x05R\x06amount\"^\n" +
+	"\x10SendRedPacketBro\x12\x16\n" +
+	"\x06sender\x18\x01 \x01(\x03R\x06sender\x12\x1a\n" +
+	"\breceiver\x18\x02 \x01(\x03R\breceiver\x12\x16\n" +
+	"\x06amount\x18\x03 \x01(\x05R\x06amount\"\x1c\n" +
+	"\bBuyInReq\x12\x10\n" +
+	"\x03num\x18\x01 \x01(\x05R\x03num\"v\n" +
+	"\bBuyInRsp\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\x12\x12\n" +
+	"\x04gold\x18\x02 \x01(\x05R\x04gold\x12\x1d\n" +
+	"\n" +
+	"stash_gold\x18\x03 \x01(\x05R\tstashGold\x12\x1f\n" +
+	"\vremain_gold\x18\x04 \x01(\x05R\n" +
+	"remainGold\".\n" +
+	"\bBuyInBro\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x10\n" +
+	"\x03num\x18\x02 \x01(\x05R\x03num\"3\n" +
+	"\vRetrieveReq\x12\x10\n" +
+	"\x03num\x18\x01 \x01(\x05R\x03num\x12\x12\n" +
+	"\x04auto\x18\x02 \x01(\bR\x04auto\"=\n" +
+	"\vRetrieveRsp\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\x05R\x06status\"S\n" +
+	"\fRetrieveInfo\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x12\n" +
+	"\x04gold\x18\x02 \x01(\x05R\x04gold\x12\x1d\n" +
+	"\n" +
+	"stash_gold\x18\x03 \x01(\x05R\tstashGold\"6\n" +
+	"\vRetrieveBro\x12'\n" +
+	"\x04list\x18\x01 \x03(\v2\x13.proto.RetrieveInfoR\x04list\")\n" +
+	"\x0fRetrieveFailNot\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\x05R\x06status\"\xfc\x02\n" +
+	"\bRoomInfo\x12\x17\n" +
+	"\aroom_id\x18\x01 \x01(\tR\x06roomId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
+	"\amax_sit\x18\x03 \x01(\x05R\x06maxSit\x12\x17\n" +
+	"\ause_sit\x18\x04 \x01(\x05R\x06useSit\x12\x1d\n" +
+	"\n" +
+	"close_time\x18\x05 \x01(\x03R\tcloseTime\x12\x17\n" +
+	"\alow_bet\x18\x06 \x01(\x05R\x06lowBet\x12\x1f\n" +
+	"\vbanker_mode\x18\a \x01(\x05R\n" +
+	"bankerMode\x12$\n" +
+	"\x0emax_turn_round\x18\b \x01(\x05R\fmaxTurnRound\x12\x17\n" +
+	"\agame_id\x18\t \x01(\x05R\x06gameId\x12\x1d\n" +
+	"\n" +
+	"min_player\x18\n" +
+	" \x01(\x05R\tminPlayer\x12\x1d\n" +
+	"\n" +
+	"enter_gold\x18\v \x01(\x05R\tenterGold\x12\x18\n" +
+	"\acreator\x18\f \x01(\x03R\acreator\x12!\n" +
+	"\fhas_password\x18\r \x01(\bR\vhasPassword\"q\n" +
+	"\x14GetClubNiuNiuRoomReq\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12\x17\n" +
+	"\aclub_id\x18\x02 \x01(\x05R\x06clubId\x12\x14\n" +
+	"\x05index\x18\x03 \x01(\x05R\x05index\x12\x14\n" +
+	"\x05count\x18\x04 \x01(\x05R\x05count\"\x88\x01\n" +
+	"\x14GetClubNiuNiuRoomRsp\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\x12,\n" +
+	"\troom_list\x18\x02 \x03(\v2\x0f.proto.RoomInfoR\broomList\x12\x14\n" +
+	"\x05index\x18\x03 \x01(\x05R\x05index\x12\x14\n" +
+	"\x05count\x18\x04 \x01(\x05R\x05count\"l\n" +
+	"\x0fClubRoomInfoNot\x12\x17\n" +
+	"\aroom_id\x18\x01 \x01(\tR\x06roomId\x12\x12\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\x12,\n" +
+	"\troom_info\x18\x03 \x01(\v2\x0f.proto.RoomInfoR\broomInfo*B\n" +
 	"\bModuleID\x12\x0f\n" +
 	"\vMODULE_NONE\x10\x00\x12\x12\n" +
-	"\rMODULE_NIUNIU\x10\x9a\x05*\xe0\x05\n" +
+	"\rMODULE_NIUNIU\x10\xaaS\x12\x11\n" +
+	"\fMODULE_LOBBY\x10\x97P*\xfb\t\n" +
 	"\x05MsgID\x12\x13\n" +
 	"\x0fMSG_NIUNIU_NONE\x10\x00\x12\x13\n" +
 	"\x0fCREATE_ROOM_REQ\x10\x01\x12\x13\n" +
@@ -3751,11 +5769,39 @@ const file_niuniu_proto_rawDesc = "" +
 	"\rHEARTBEAT_REQ\x10]\x12\x11\n" +
 	"\rHEARTBEAT_RSP\x10^\x12\x11\n" +
 	"\rNEXTROUND_BRO\x10d\x12\x14\n" +
-	"\x10ROUND_STATUS_BRO\x10n*G\n" +
+	"\x10ROUND_STATUS_BRO\x10n\x12\x1a\n" +
+	"\x16TURN_BANKER_CHOOSE_BRO\x10i\x12\x13\n" +
+	"\x0fTURN_BANKER_REQ\x10j\x12\x13\n" +
+	"\x0fTURN_BANKER_RSP\x10k\x12\x13\n" +
+	"\x0fTURN_BANKER_BRO\x10l\x12\x12\n" +
+	"\x0eSEND_EMOJI_REQ\x10s\x12\x12\n" +
+	"\x0eSEND_EMOJI_RSP\x10t\x12\x12\n" +
+	"\x0eSEND_EMOJI_BRO\x10u\x12\x11\n" +
+	"\rSEND_TEXT_REQ\x10x\x12\x11\n" +
+	"\rSEND_TEXT_RSP\x10y\x12\x11\n" +
+	"\rSEND_TEXT_BRO\x10z\x12\x17\n" +
+	"\x13SEND_RED_PACKET_REQ\x10{\x12\x17\n" +
+	"\x13SEND_RED_PACKET_RSP\x10|\x12\x17\n" +
+	"\x13SEND_RED_PACKET_BRO\x10}\x12\x13\n" +
+	"\x0fSET_IM_MUTE_REQ\x10~\x12\x13\n" +
+	"\x0fSET_IM_MUTE_RSP\x10\x7f\x12\x0f\n" +
+	"\n" +
+	"BUY_IN_REQ\x10\x82\x01\x12\x0f\n" +
+	"\n" +
+	"BUY_IN_RSP\x10\x83\x01\x12\x0f\n" +
+	"\n" +
+	"BUY_IN_BRO\x10\x84\x01\x12\x11\n" +
+	"\fRETRIEVE_REQ\x10\x87\x01\x12\x11\n" +
+	"\fRETRIEVE_RSP\x10\x88\x01\x12\x11\n" +
+	"\fRETRIEVE_NOT\x10\x89\x01\x12\x11\n" +
+	"\fRETRIEVE_BRO\x10\x8a\x01\x12\x1d\n" +
+	"\x18GET_CLUB_NIUNIU_ROOM_REQ\x10\xe8\a\x12\x1d\n" +
+	"\x18GET_CLUB_NIUNIU_ROOM_RSP\x10\xe9\a\x12\x17\n" +
+	"\x12CLUB_ROOM_INFO_NOT\x10\xea\a*G\n" +
 	"\bGameMode\x12\x10\n" +
 	"\fMODE_UNKNOWN\x10\x00\x12\x13\n" +
 	"\x0fMODE_ROB_BANKER\x10\x01\x12\x14\n" +
-	"\x10MODE_TURN_BANKER\x10\x03*\xca\x01\n" +
+	"\x10MODE_TURN_BANKER\x10\x03*\xe1\x01\n" +
 	"\tGameStage\x12\x11\n" +
 	"\rSTAGE_UNKNOWN\x10\x00\x12\x14\n" +
 	"\x10STAGE_WAIT_READY\x10\x01\x12\r\n" +
@@ -3769,7 +5815,8 @@ const file_niuniu_proto_rawDesc = "" +
 	"\x10STAGE_SETTLEMENT\x10\b\x12\x14\n" +
 	"\x10STAGE_NEXT_ROUND\x10\t\x12\x11\n" +
 	"\rSTAGE_DISMISS\x10\n" +
-	"*E\n" +
+	"\x12\x15\n" +
+	"\x11STAGE_TURN_BANKER\x10\v*E\n" +
 	"\x04Suit\x12\x10\n" +
 	"\fSUIT_UNKNOWN\x10\x00\x12\v\n" +
 	"\aDIAMOND\x10\x01\x12\b\n" +
@@ -3823,67 +5870,95 @@ func file_niuniu_proto_rawDescGZIP() []byte {
 }
 
 var file_niuniu_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_niuniu_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_niuniu_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
 var file_niuniu_proto_goTypes = []any{
-	(ModuleID)(0),           // 0: proto.ModuleID
-	(MsgID)(0),              // 1: proto.MsgID
-	(GameMode)(0),           // 2: proto.GameMode
-	(GameStage)(0),          // 3: proto.GameStage
-	(Suit)(0),               // 4: proto.Suit
-	(Rank)(0),               // 5: proto.Rank
-	(NiuType)(0),            // 6: proto.NiuType
-	(*Card)(nil),            // 7: proto.Card
-	(*HandCards)(nil),       // 8: proto.HandCards
-	(*HandResult)(nil),      // 9: proto.HandResult
-	(*PlayerInfo)(nil),      // 10: proto.PlayerInfo
-	(*GameConfig)(nil),      // 11: proto.GameConfig
-	(*CreateRoomReq)(nil),   // 12: proto.CreateRoomReq
-	(*CreateRoomRsp)(nil),   // 13: proto.CreateRoomRsp
-	(*DeleteRoomReq)(nil),   // 14: proto.DeleteRoomReq
-	(*DeleteRoomRsp)(nil),   // 15: proto.DeleteRoomRsp
-	(*DeleteRoomBro)(nil),   // 16: proto.DeleteRoomBro
-	(*JoinReq)(nil),         // 17: proto.JoinReq
-	(*JoinRsp)(nil),         // 18: proto.JoinRsp
-	(*JoinBro)(nil),         // 19: proto.JoinBro
-	(*LeaveReq)(nil),        // 20: proto.LeaveReq
-	(*LeaveRsp)(nil),        // 21: proto.LeaveRsp
-	(*LeaveBro)(nil),        // 22: proto.LeaveBro
-	(*SitReq)(nil),          // 23: proto.SitReq
-	(*SitRsp)(nil),          // 24: proto.SitRsp
-	(*SitBro)(nil),          // 25: proto.SitBro
-	(*KeepSitReq)(nil),      // 26: proto.KeepSitReq
-	(*KeepSitRsp)(nil),      // 27: proto.KeepSitRsp
-	(*KeepSitBro)(nil),      // 28: proto.KeepSitBro
-	(*ReadyReq)(nil),        // 29: proto.ReadyReq
-	(*ReadyRsp)(nil),        // 30: proto.ReadyRsp
-	(*ReadyBro)(nil),        // 31: proto.ReadyBro
-	(*BetReq)(nil),          // 32: proto.BetReq
-	(*BetRsp)(nil),          // 33: proto.BetRsp
-	(*BetInfo)(nil),         // 34: proto.BetInfo
-	(*BetBro)(nil),          // 35: proto.BetBro
-	(*BetPrevReq)(nil),      // 36: proto.BetPrevReq
-	(*BetPrevRsp)(nil),      // 37: proto.BetPrevRsp
-	(*RobBankerReq)(nil),    // 38: proto.RobBankerReq
-	(*RobBankerRsp)(nil),    // 39: proto.RobBankerRsp
-	(*RobBankerBro)(nil),    // 40: proto.RobBankerBro
-	(*DealNot)(nil),         // 41: proto.DealNot
-	(*PeekReq)(nil),         // 42: proto.PeekReq
-	(*PeekRsp)(nil),         // 43: proto.PeekRsp
-	(*PeekBro)(nil),         // 44: proto.PeekBro
-	(*ShowReq)(nil),         // 45: proto.ShowReq
-	(*ShowRsp)(nil),         // 46: proto.ShowRsp
-	(*ShowBro)(nil),         // 47: proto.ShowBro
-	(*SettleInfo)(nil),      // 48: proto.SettleInfo
-	(*SettlementBro)(nil),   // 49: proto.SettlementBro
-	(*NextRoundBro)(nil),    // 50: proto.NextRoundBro
-	(*RoundStatusBro)(nil),  // 51: proto.RoundStatusBro
-	(*CardDispatchReq)(nil), // 52: proto.CardDispatchReq
-	(*CardDispatchRsp)(nil), // 53: proto.CardDispatchRsp
-	(*HeartBeatReq)(nil),    // 54: proto.HeartBeatReq
-	(*HeartBeatRsp)(nil),    // 55: proto.HeartBeatRsp
-	nil,                     // 56: proto.PlayerInfo.SitBetEntry
-	nil,                     // 57: proto.JoinRsp.TotalBetEntry
-	nil,                     // 58: proto.RobBankerRsp.RobRatesEntry
+	(ModuleID)(0),                // 0: proto.ModuleID
+	(MsgID)(0),                   // 1: proto.MsgID
+	(GameMode)(0),                // 2: proto.GameMode
+	(GameStage)(0),               // 3: proto.GameStage
+	(Suit)(0),                    // 4: proto.Suit
+	(Rank)(0),                    // 5: proto.Rank
+	(NiuType)(0),                 // 6: proto.NiuType
+	(*Card)(nil),                 // 7: proto.Card
+	(*HandCards)(nil),            // 8: proto.HandCards
+	(*HandResult)(nil),           // 9: proto.HandResult
+	(*PlayerInfo)(nil),           // 10: proto.PlayerInfo
+	(*GameConfig)(nil),           // 11: proto.GameConfig
+	(*CreateRoomReq)(nil),        // 12: proto.CreateRoomReq
+	(*CreateRoomRsp)(nil),        // 13: proto.CreateRoomRsp
+	(*DeleteRoomReq)(nil),        // 14: proto.DeleteRoomReq
+	(*DeleteRoomRsp)(nil),        // 15: proto.DeleteRoomRsp
+	(*DeleteRoomBro)(nil),        // 16: proto.DeleteRoomBro
+	(*JoinReq)(nil),              // 17: proto.JoinReq
+	(*JoinRsp)(nil),              // 18: proto.JoinRsp
+	(*JoinBro)(nil),              // 19: proto.JoinBro
+	(*LeaveReq)(nil),             // 20: proto.LeaveReq
+	(*LeaveRsp)(nil),             // 21: proto.LeaveRsp
+	(*LeaveBro)(nil),             // 22: proto.LeaveBro
+	(*SitReq)(nil),               // 23: proto.SitReq
+	(*SitRsp)(nil),               // 24: proto.SitRsp
+	(*SitBro)(nil),               // 25: proto.SitBro
+	(*KeepSitReq)(nil),           // 26: proto.KeepSitReq
+	(*KeepSitRsp)(nil),           // 27: proto.KeepSitRsp
+	(*KeepSitBro)(nil),           // 28: proto.KeepSitBro
+	(*ReadyReq)(nil),             // 29: proto.ReadyReq
+	(*ReadyRsp)(nil),             // 30: proto.ReadyRsp
+	(*ReadyBro)(nil),             // 31: proto.ReadyBro
+	(*BetReq)(nil),               // 32: proto.BetReq
+	(*BetRsp)(nil),               // 33: proto.BetRsp
+	(*BetInfo)(nil),              // 34: proto.BetInfo
+	(*BetBro)(nil),               // 35: proto.BetBro
+	(*BetPrevReq)(nil),           // 36: proto.BetPrevReq
+	(*BetPrevRsp)(nil),           // 37: proto.BetPrevRsp
+	(*RobBankerReq)(nil),         // 38: proto.RobBankerReq
+	(*RobBankerRsp)(nil),         // 39: proto.RobBankerRsp
+	(*RobBankerBro)(nil),         // 40: proto.RobBankerBro
+	(*DealNot)(nil),              // 41: proto.DealNot
+	(*PeekReq)(nil),              // 42: proto.PeekReq
+	(*PeekRsp)(nil),              // 43: proto.PeekRsp
+	(*PeekBro)(nil),              // 44: proto.PeekBro
+	(*ShowReq)(nil),              // 45: proto.ShowReq
+	(*ShowRsp)(nil),              // 46: proto.ShowRsp
+	(*ShowBro)(nil),              // 47: proto.ShowBro
+	(*SettleInfo)(nil),           // 48: proto.SettleInfo
+	(*SettlementBro)(nil),        // 49: proto.SettlementBro
+	(*NextRoundBro)(nil),         // 50: proto.NextRoundBro
+	(*RoundStatusBro)(nil),       // 51: proto.RoundStatusBro
+	(*CardDispatchReq)(nil),      // 52: proto.CardDispatchReq
+	(*CardDispatchRsp)(nil),      // 53: proto.CardDispatchRsp
+	(*HeartBeatReq)(nil),         // 54: proto.HeartBeatReq
+	(*HeartBeatRsp)(nil),         // 55: proto.HeartBeatRsp
+	(*TurnBankerChooseBro)(nil),  // 56: proto.TurnBankerChooseBro
+	(*TurnBankerReq)(nil),        // 57: proto.TurnBankerReq
+	(*TurnBankerRsp)(nil),        // 58: proto.TurnBankerRsp
+	(*TurnBankerBro)(nil),        // 59: proto.TurnBankerBro
+	(*SendEmojiReq)(nil),         // 60: proto.SendEmojiReq
+	(*SendEmojiRsp)(nil),         // 61: proto.SendEmojiRsp
+	(*SendEmojiBro)(nil),         // 62: proto.SendEmojiBro
+	(*SendTextReq)(nil),          // 63: proto.SendTextReq
+	(*SendTextRsp)(nil),          // 64: proto.SendTextRsp
+	(*SendTextBro)(nil),          // 65: proto.SendTextBro
+	(*SetImMuteReq)(nil),         // 66: proto.SetImMuteReq
+	(*SetImMuteRsp)(nil),         // 67: proto.SetImMuteRsp
+	(*SendRedPacketReq)(nil),     // 68: proto.SendRedPacketReq
+	(*SendRedPacketRsp)(nil),     // 69: proto.SendRedPacketRsp
+	(*SendRedPacketBro)(nil),     // 70: proto.SendRedPacketBro
+	(*BuyInReq)(nil),             // 71: proto.BuyInReq
+	(*BuyInRsp)(nil),             // 72: proto.BuyInRsp
+	(*BuyInBro)(nil),             // 73: proto.BuyInBro
+	(*RetrieveReq)(nil),          // 74: proto.RetrieveReq
+	(*RetrieveRsp)(nil),          // 75: proto.RetrieveRsp
+	(*RetrieveInfo)(nil),         // 76: proto.RetrieveInfo
+	(*RetrieveBro)(nil),          // 77: proto.RetrieveBro
+	(*RetrieveFailNot)(nil),      // 78: proto.RetrieveFailNot
+	(*RoomInfo)(nil),             // 79: proto.RoomInfo
+	(*GetClubNiuNiuRoomReq)(nil), // 80: proto.GetClubNiuNiuRoomReq
+	(*GetClubNiuNiuRoomRsp)(nil), // 81: proto.GetClubNiuNiuRoomRsp
+	(*ClubRoomInfoNot)(nil),      // 82: proto.ClubRoomInfoNot
+	nil,                          // 83: proto.PlayerInfo.SitBetEntry
+	nil,                          // 84: proto.JoinRsp.TotalBetEntry
+	nil,                          // 85: proto.RobBankerRsp.RobRatesEntry
+	nil,                          // 86: proto.SettleInfo.SitBetEntry
 }
 var file_niuniu_proto_depIdxs = []int32{
 	4,  // 0: proto.Card.suit:type_name -> proto.Suit
@@ -3891,7 +5966,7 @@ var file_niuniu_proto_depIdxs = []int32{
 	7,  // 2: proto.HandCards.cards:type_name -> proto.Card
 	6,  // 3: proto.HandResult.type:type_name -> proto.NiuType
 	8,  // 4: proto.HandResult.sorted_card:type_name -> proto.HandCards
-	56, // 5: proto.PlayerInfo.sit_bet:type_name -> proto.PlayerInfo.SitBetEntry
+	83, // 5: proto.PlayerInfo.sit_bet:type_name -> proto.PlayerInfo.SitBetEntry
 	7,  // 6: proto.PlayerInfo.cards:type_name -> proto.Card
 	9,  // 7: proto.PlayerInfo.hand_result:type_name -> proto.HandResult
 	2,  // 8: proto.GameConfig.banker_mode:type_name -> proto.GameMode
@@ -3899,24 +5974,28 @@ var file_niuniu_proto_depIdxs = []int32{
 	3,  // 10: proto.JoinRsp.stage:type_name -> proto.GameStage
 	10, // 11: proto.JoinRsp.players:type_name -> proto.PlayerInfo
 	11, // 12: proto.JoinRsp.config:type_name -> proto.GameConfig
-	57, // 13: proto.JoinRsp.total_bet:type_name -> proto.JoinRsp.TotalBetEntry
+	84, // 13: proto.JoinRsp.total_bet:type_name -> proto.JoinRsp.TotalBetEntry
 	48, // 14: proto.JoinRsp.settle_info:type_name -> proto.SettleInfo
 	10, // 15: proto.JoinBro.player:type_name -> proto.PlayerInfo
 	34, // 16: proto.BetBro.list:type_name -> proto.BetInfo
-	58, // 17: proto.RobBankerRsp.rob_rates:type_name -> proto.RobBankerRsp.RobRatesEntry
+	85, // 17: proto.RobBankerRsp.rob_rates:type_name -> proto.RobBankerRsp.RobRatesEntry
 	8,  // 18: proto.DealNot.cards:type_name -> proto.HandCards
 	9,  // 19: proto.DealNot.hand_result:type_name -> proto.HandResult
 	9,  // 20: proto.PeekRsp.hand_result:type_name -> proto.HandResult
 	9,  // 21: proto.ShowBro.hand_result:type_name -> proto.HandResult
-	9,  // 22: proto.SettleInfo.hand_result:type_name -> proto.HandResult
-	48, // 23: proto.SettlementBro.infos:type_name -> proto.SettleInfo
-	3,  // 24: proto.RoundStatusBro.stage:type_name -> proto.GameStage
-	41, // 25: proto.CardDispatchReq.user_card:type_name -> proto.DealNot
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	86, // 22: proto.SettleInfo.sit_bet:type_name -> proto.SettleInfo.SitBetEntry
+	9,  // 23: proto.SettleInfo.hand_result:type_name -> proto.HandResult
+	48, // 24: proto.SettlementBro.infos:type_name -> proto.SettleInfo
+	3,  // 25: proto.RoundStatusBro.stage:type_name -> proto.GameStage
+	41, // 26: proto.CardDispatchReq.user_card:type_name -> proto.DealNot
+	76, // 27: proto.RetrieveBro.list:type_name -> proto.RetrieveInfo
+	79, // 28: proto.GetClubNiuNiuRoomRsp.room_list:type_name -> proto.RoomInfo
+	79, // 29: proto.ClubRoomInfoNot.room_info:type_name -> proto.RoomInfo
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_niuniu_proto_init() }
@@ -3930,7 +6009,7 @@ func file_niuniu_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_niuniu_proto_rawDesc), len(file_niuniu_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   52,
+			NumMessages:   80,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

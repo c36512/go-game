@@ -140,3 +140,8 @@ type BindAddrResult struct {
 	BinDingPhone string `gorm:"column:Bin_Ding_PHone"`
 	Mail         string `gorm:"column:Mail"`
 }
+
+type UserMark struct {
+	UserId  int64  `gorm:"column:userid;primary_key"`
+	Content string `gorm:"column:content"`
+}

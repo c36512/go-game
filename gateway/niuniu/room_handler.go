@@ -1,28 +1,25 @@
 package niuniu
 
 import (
+	"context"
+	"fmt"
+	"math/rand"
 	"reflect"
 	"slices"
 	"time"
 
+	"github.com/liangdas/mqantserver/gateway/common"
 	"github.com/liangdas/mqantserver/gateway/network"
+	roomcoin "github.com/liangdas/mqantserver/gateway/niuniu/room/coin"
+	roomim "github.com/liangdas/mqantserver/gateway/niuniu/room/im"
 	"github.com/liangdas/mqantserver/internal/logger"
+	"github.com/liangdas/mqantserver/internal/model"
 	"github.com/liangdas/mqantserver/protocol/pb"
 	"github.com/liangdas/mqantserver/utils"
 	"github.com/spf13/viper"
 	"go.uber.org/zap/zapcore"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
-
-func protoToJson(msg proto.Message) string {
-	data, _ := protojson.Marshal(msg)
-	return string(data)
-}
-
-func jsonToProto(data []byte, msg proto.Message) {
-	protojson.Unmarshal(data, msg)
-}
 
 type handlerInfo struct {
 	handler msgHandler
@@ -42,10 +39,26 @@ func (r *NiuNiuRoom) RegistNetMsg() {
 	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_PEEK_REQ), &pb.PeekReq{}, r.onPeekReq)
 	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_SHOW_REQ), &pb.ShowReq{}, r.onShowReq)
 	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_BET_PREV_REQ), &pb.BetPrevReq{}, r.onBetPrevReq)
+	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_TURN_BANKER_REQ), &pb.TurnBankerReq{}, r.onTurnBankerReq)
+	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_SEND_EMOJI_REQ), &pb.SendEmojiReq{}, r.onSendEmojiReq)
+	// 静音某个用户
+	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_SET_IM_MUTE_REQ), &pb.SetImMuteReq{}, r.onSetIMMuteReq)
+	// 发红包请求
+	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_SEND_RED_PACKET_REQ), &pb.SendRedPacketReq{}, r.onSendRedPacketReq)
+	//买入
+	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_BUY_IN_REQ), &pb.SendRedPacketReq{}, r.onBuyInReq)
+	//撤码
+	r.registNetMsgHandler(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_RETRIEVE_REQ), &pb.SendRedPacketReq{}, r.onRetrieveReq)
 }
 
 func (r *NiuNiuRoom) registNetMsgHandler(mainCmd uint16, subCmd uint16, msg proto.Message, handler msgHandler) {
-	r.NetMsgHandler[uint32(mainCmd)<<16|uint32(subCmd)] = &handlerInfo{
+	cmd := uint32(mainCmd)<<16 | uint32(subCmd)
+	if _, ok := r.NetMsgHandler[cmd]; ok {
+		logger.Fatalf("Repeated cmd,main:%v,sub:%v", mainCmd, subCmd)
+		return
+	}
+
+	r.NetMsgHandler[cmd] = &handlerInfo{
 		msg:     msg,
 		handler: handler,
 	}
@@ -62,17 +75,17 @@ func (r *NiuNiuRoom) onNetMsg(pkt *network.SessionPacket) {
 	err := proto.Unmarshal(pkt.Body, req.(proto.Message))
 	if err != nil {
 		logger.Errorf("Bad data from %v", pkt.Session.Conn.RemoteAddr())
-		r.onOffline(pkt.Session.GetUserIdInt64())
+		r.onOffline(pkt.Session.GetUserId())
 		pkt.Session.CloseNoCallback()
 		return
 	}
 
-	handler.handler(pkt.Session, req.(proto.Message))
 	if logger.Enabled(zapcore.DebugLevel) {
 		logger.Debugf("RecvFrom User %v:mainCmd=%v,subCmd=%v,data=%v,handleDuration=%v",
 			pkt.Session.GetUserId(), pb.ModuleID(pkt.MainCmd), pb.MsgID(pkt.SubCmd),
-			protoToJson(req.(proto.Message)), time.Now().Sub(pkt.Timestamp))
+			common.ProtoToJson(req.(proto.Message)), time.Since(pkt.Timestamp))
 	}
+	handler.handler(pkt.Session, req.(proto.Message))
 }
 
 // 玩家进入房间
@@ -85,7 +98,7 @@ func (r *NiuNiuRoom) onJoinReq(session *network.ClientSession, msg proto.Message
 		Result: 0,
 	}
 	for {
-		if p, ok = r.player[session.GetUserIdInt64()]; !ok {
+		if p, ok = r.player[session.GetUserId()]; !ok {
 			if len(r.player) >= int(r.config.MaxPlayer) {
 				rsp.Result = 1
 				break
@@ -95,15 +108,37 @@ func (r *NiuNiuRoom) onJoinReq(session *network.ClientSession, msg proto.Message
 			if initGold <= 0 {
 				initGold = 10000
 			}
-			p = NewPlayer(session.GetUserIdInt64(), float32(initGold))
+
+			p = NewPlayer(session.GetUserId(), float32(initGold))
+			p.HeadId = int32(rand.Intn(10)) + 1
 			r.player[p.Uid] = p
-			r.enterPlayer[p.Uid] = struct{}{}
+
+			playerInfo := &model.BasePlayer{
+				Uid:      int32(p.Uid),
+				HeadID:   p.HeadId,
+				NickName: fmt.Sprintf("User_%d", req.Uid),
+			}
+
+			index, found := slices.BinarySearchFunc(
+				r.enterPlayer,
+				int32(p.Uid),
+				func(p *model.BasePlayer, uid int32) int {
+					return int(p.Uid - uid)
+				},
+			)
+			if !found {
+				r.enterPlayer = slices.Insert(r.enterPlayer, index, playerInfo)
+			} else {
+				info := r.enterPlayer[index]
+				info.HeadID = playerInfo.HeadID
+				info.NickName = playerInfo.NickName
+			}
 		}
 		break
 	}
 
 	if rsp.Result != 0 {
-		r.sendMsgTo(p.Uid, "NiNiu/OnJoinRsp", pb.MsgID_JOIN_RSP, rsp)
+		r.sendMsgToSession(session, pb.MsgID_JOIN_RSP, rsp)
 		return
 	}
 
@@ -113,35 +148,56 @@ func (r *NiuNiuRoom) onJoinReq(session *network.ClientSession, msg proto.Message
 	p.online()
 
 	bro := &pb.JoinBro{
-		Player: p.packPlayer(p.IsShow),
+		Player: p.packPlayer(p.IsShow, false),
 	}
-	r.sendMsgExcept(p.Uid, "NiuNiu/OnJoinBro", pb.MsgID_JOIN_BRO, bro)
+	r.sendMsgExcept(p.Uid, pb.MsgID_JOIN_BRO, bro)
 
 	rsp.Stage = r.stage
 	rsp.Players = r.packAllFor(p)
 	rsp.BetHighMark = r.betHighMark
 	rsp.NotBetHighMark = r.notBetHighMark
-	rsp.StageRemain = r.getStageDuration(r.stage) - int32(time.Now().Sub(r.StageBegin).Seconds())
+	rsp.StageRemain = r.getStageDuration(r.stage) - int32(time.Since(r.StageBegin).Seconds())
 	rsp.Config = r.config
 	rsp.TotalBet = r.totalBet
 	rsp.Banker = r.banker
 	rsp.SettleInfo = r.settleInfo
 	rsp.IsMidStand = utils.Contains(r.midStand, p.Uid)
-	r.sendMsgTo(p.Uid, "NiNiu/OnJoinRsp", pb.MsgID_JOIN_RSP, rsp)
+	imMuteUids, err := roomim.LoadPlayerMuteList(r.roomId, r.voiceMute, p.Uid)
+	rsp.ImMuteUids = imMuteUids
+	if err != nil {
+		logger.Errorf("roomim.LoadPlayerMuteList failed, roomId=%v, uid=%v, err=%v", r.roomId, p.Uid, err)
+	}
+	// 房间开启 IM 时，在玩家进房响应里附带 IM 房标识和 token。
+	if r.config.EnableVoice {
+		imInfo, err := roomim.BuildJoinIMInfo(context.Background(), r.roomId, p.Uid)
+		rsp.ImRoomId = imInfo.IMRoomID
+		rsp.ImToken = imInfo.IMToken
+		rsp.ImAppKey = imInfo.IMAppKey
+		if err != nil {
+			// token 获取失败时不拦截进房，只记录日志，避免影响主流程。
+			logger.Errorf("roomim.BuildJoinIMInfo failed, roomId=%v, uid=%v, err=%v", r.roomId, p.Uid, err)
+		}
+	}
+	r.sendMsgTo(p.Uid, pb.MsgID_JOIN_RSP, rsp)
+
+	network.PutJob(func() {
+		r.UpdateUserGame(int32(p.Uid), r.roomId)
+	})
 }
 
 // 玩家离开房间
 func (r *NiuNiuRoom) onLeaveReq(session *network.ClientSession, msg proto.Message) {
-	//req := msg.(*pb.LeaveReq)
-	p := r.getPlayer(session.GetUserIdInt64())
-	rsp := &pb.LeaveRsp{}
+	p := r.getPlayer(session.GetUserId())
 	if p == nil {
 		session.CloseNoCallback()
 		return
 	}
 
+	//req := msg.(*pb.LeaveReq)
+	rsp := &pb.LeaveRsp{}
+
 	bro := &pb.LeaveBro{
-		Uid:    []int64{session.GetUserIdInt64()},
+		Uid:    []int64{p.Uid},
 		Status: 0,
 	}
 
@@ -150,32 +206,37 @@ func (r *NiuNiuRoom) onLeaveReq(session *network.ClientSession, msg proto.Messag
 
 	p.offline(r.round)
 	//如果玩家不在游戏中，且没有下注和留座，那么通知客户端移除玩家实例
-	if !p.IsPlay && (len(p.SitBet) == 0 && !p.isKeepSit()) {
+	if !p.isKeepSit() &&
+		!utils.Contains(r.keepSit, p.Uid) &&
+		(r.stage == pb.GameStage_STAGE_WAIT_READY || (!p.isSit() && len(p.SitBet) == 0)) {
 		bro.Status = 2
 	}
-	r.sendMsgTo(p.Uid, "NiNiu/OnLeaveRsp", pb.MsgID_LEAVE_RSP, rsp)
-	r.sendMsgToAll("NiuNiu/OnLeaveBro", pb.MsgID_LEAVE_BRO, bro)
+	r.sendMsgToSession(session, pb.MsgID_LEAVE_RSP, rsp)
+	r.sendMsgToAll(pb.MsgID_LEAVE_BRO, bro)
 	if bro.Status == 2 {
 		//玩家主动离开，直接删除，不调用回调
 		session.CloseCallback = nil
-		r.delPlayer(session.GetUserIdInt64())
+		r.delPlayer(p.Uid)
 	}
-	//r.AddDelayCall("leave", time.Second, session.CloseNoCallback)
 }
 
 // 玩家坐下
 func (r *NiuNiuRoom) onSitReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
 	req := msg.(*pb.SitReq)
-	p := r.getPlayer(session.GetUserIdInt64())
 	isMidStand := utils.Contains(r.midStand, p.Uid)
-
+	var enterInfo *model.BasePlayer
 	var result int32 = 0
+	//用于测试机器人，后续需要屏蔽掉
+	if req.Sit == -1 {
+		req.Sit = r.getFreeSit()
+	}
 	for {
-		if p == nil {
-			session.CloseNoCallback()
-			break
-		}
-
 		if req.Sit < 0 || req.Sit > r.getMaxSit() {
 			result = -1
 			break
@@ -201,15 +262,29 @@ func (r *NiuNiuRoom) onSitReq(session *network.ClientSession, msg proto.Message)
 			break
 		}
 
+		enterInfo = r.findEnterPlayer(p.Uid)
+		if enterInfo == nil {
+			session.CloseNoCallback()
+			return
+		}
+
+		/*
+			if enterInfo.StashGold+enterInfo.Gold > p.StashGold+p.RemainGold+int32(p.Gold) {
+				result = 5
+				break
+			}
+		*/
+
 		break
 	}
 
 	rsp := &pb.SitRsp{
 		Result: result,
+		Sit:    req.Sit,
 	}
 
 	if result != 0 {
-		r.sendMsgTo(p.Uid, "NiuNiu/OnSitRsp", pb.MsgID_SIT_RSP, rsp)
+		r.sendMsgToSession(session, pb.MsgID_SIT_RSP, rsp)
 		return
 	}
 
@@ -218,6 +293,10 @@ func (r *NiuNiuRoom) onSitReq(session *network.ClientSession, msg proto.Message)
 		p.KeepSitStart = time.Time{}
 		r.DelDelayCall(tag)
 	}
+
+	r.keepSit = slices.DeleteFunc(r.keepSit, func(v int64) bool {
+		return v == p.Uid
+	})
 
 	if isMidStand {
 		r.midStand = slices.DeleteFunc(r.midStand, func(v int64) bool {
@@ -231,28 +310,51 @@ func (r *NiuNiuRoom) onSitReq(session *network.ClientSession, msg proto.Message)
 			r.playerSit(p, req.Sit)
 
 			bro := &pb.SitBro{
-				Uid: []int64{p.Uid},
-				Sit: p.Sit,
+				Uid:  []int64{p.Uid},
+				Sit:  p.Sit,
+				Gold: int32(p.Gold),
 			}
-			r.sendMsgToAll("NiuNiu/OnSitBro", pb.MsgID_SIT_BRO, bro)
+
+			//如果需要买入（玩家新进入游戏）
+			/*
+				if req.Sit > 0 {
+					if enterInfo.StashGold+enterInfo.Gold > 0 {
+						p.buyIn(enterInfo.StashGold + enterInfo.Gold)
+					}
+
+					if r.config.MinBuyIn > int32(p.Gold) {
+						bro.BuyingRemain = viper.GetInt32("game.buyin_time")
+						p.BuyInStart = time.Now()
+						key := fmt.Sprintf("buy_in_%v", p.Uid)
+						r.AddDelayCall(key, time.Duration(bro.BuyingRemain)*time.Second, func() {
+							r.playerSit(p, 0)
+							bro1 := &pb.SitBro{
+								Uid: []int64{p.Uid},
+								Sit: 0,
+							}
+							r.sendMsgToAll(pb.MsgID_SIT_BRO, bro1)
+						})
+					}
+				}
+			*/
+
+			r.sendMsgToAll(pb.MsgID_SIT_BRO, bro)
 		}
 	}
-	r.sendMsgTo(p.Uid, "NiuNiu/OnSitRsp", pb.MsgID_SIT_RSP, rsp)
+	r.sendMsgToSession(session, pb.MsgID_SIT_RSP, rsp)
 }
 
 // 玩家坐下
 func (r *NiuNiuRoom) onKeepSitReq(session *network.ClientSession, msg proto.Message) {
-	req := msg.(*pb.KeepSitReq)
-	p := r.getPlayer(session.GetUserIdInt64())
-	uid := p.Uid
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
 
+	req := msg.(*pb.KeepSitReq)
 	var result int32 = 0
 	for {
-		if p == nil {
-			result = -1
-			break
-		}
-
 		if !p.isSit() {
 			//玩家没有坐下
 			result = 1
@@ -279,51 +381,47 @@ func (r *NiuNiuRoom) onKeepSitReq(session *network.ClientSession, msg proto.Mess
 	}
 
 	if rsp.Result != 0 {
-		r.sendMsgTo(p.Uid, "NiuNiu/OnKeepSitRsp", pb.MsgID_KEEP_SIT_RSP, rsp)
+		r.sendMsgToSession(session, pb.MsgID_KEEP_SIT_RSP, rsp)
 		return
 	}
 
 	bro := &pb.KeepSitBro{
-		Uid: p.Uid,
+		Uid: []int64{p.Uid},
 	}
 
 	tag := p.getKeepSitTag()
 	if req.IsStand {
-		p.KeepSitStart = time.Now()
-		bro.TimeRemain = viper.GetInt32("game.keep_sit_time")
-		r.AddDelayCall(tag, time.Duration(bro.TimeRemain)*time.Second, func() {
-			p := r.getPlayer(uid)
-			if p == nil {
-				return
-			}
-
-			p.KeepSitStart = time.Time{}
-			r.playerSit(p, 0)
-			sitBro := &pb.SitBro{
-				Uid: []int64{p.Uid},
-				Sit: p.Sit,
-			}
-			r.sendMsgToAll("NiuNiu/OnSitBro", pb.MsgID_SIT_BRO, sitBro)
-		})
+		if r.stage == pb.GameStage_STAGE_WAIT_READY {
+			bro.TimeRemain = viper.GetInt32("game.keep_sit_time")
+			r.onPlayerKeepSit(p)
+		} else {
+			r.keepSit = append(r.keepSit, p.Uid)
+			r.sendMsgToSession(session, pb.MsgID_KEEP_SIT_RSP, rsp)
+			return
+		}
 	} else {
 		p.KeepSitStart = time.Time{}
 		bro.TimeRemain = -1
 		r.DelDelayCall(tag)
+		r.keepSit = slices.DeleteFunc(r.keepSit, func(i int64) bool {
+			return i == p.Uid
+		})
 	}
-	r.sendMsgToAll("NiuNiu/OnKeepSitBro", pb.MsgID_KEEP_SIT_BRO, bro)
+	r.sendMsgToSession(session, pb.MsgID_KEEP_SIT_RSP, rsp)
+	r.sendMsgToAll(pb.MsgID_KEEP_SIT_BRO, bro)
 }
 
 // 玩家准备
 func (r *NiuNiuRoom) onReadyReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
 	req := msg.(*pb.ReadyReq)
-	p := r.getPlayer(session.GetUserIdInt64())
 	var result int32 = 0
 	for {
-		if p == nil {
-			result = 4
-			break
-		}
-
 		if !p.isSit() {
 			result = 2
 			break
@@ -340,7 +438,7 @@ func (r *NiuNiuRoom) onReadyReq(session *network.ClientSession, msg proto.Messag
 	rsp := &pb.ReadyRsp{
 		Result: result,
 	}
-	r.sendMsgTo(p.Uid, "NiuNiu/OnReadyRsp", pb.MsgID_READY_RSP, rsp)
+	r.sendMsgToSession(session, pb.MsgID_READY_RSP, rsp)
 
 	if result != 0 {
 		return
@@ -349,21 +447,26 @@ func (r *NiuNiuRoom) onReadyReq(session *network.ClientSession, msg proto.Messag
 	p.IsReady = req.Ready
 
 	bro := &pb.ReadyBro{
-		Uid:   session.GetUserIdInt64(),
+		Uid:   p.Uid,
 		Ready: p.IsReady,
 	}
-	r.sendMsgToAll("NiuNiu/OnReadyBro", pb.MsgID_READY_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_READY_BRO, bro)
 }
 
 // 玩家下注
 func (r *NiuNiuRoom) onBetReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
 	req := msg.(*pb.BetReq)
-	p := r.getPlayer(session.GetUserIdInt64())
 	var result int32 = 0
 	var sp *Player
 	for {
 		//座位号错误
-		if p == nil || req.Sit < 1 || req.Sit > r.getMaxSit() {
+		if req.Sit < 1 || req.Sit > r.getMaxSit() {
 			result = 1
 			break
 		}
@@ -383,12 +486,6 @@ func (r *NiuNiuRoom) onBetReq(session *network.ClientSession, msg proto.Message)
 		//金额不够
 		if int32(p.Gold)-p.TotalBet < req.Bet {
 			result = 9
-			break
-		}
-
-		//下注额度错误
-		if !utils.Contains(r.config.Bets, req.Bet) {
-			result = 8
 			break
 		}
 
@@ -423,6 +520,14 @@ func (r *NiuNiuRoom) onBetReq(session *network.ClientSession, msg proto.Message)
 			break
 		}
 
+		/*
+			if p.TotalBet+req.Bet > int32(p.Gold)/int32(r.getNiuTypeMultiply(NIU_NIU)) ||
+				p.TotalBet+req.Bet > r.config.MaxBet {
+				result = 7
+				break
+			}
+		*/
+
 		//已经下注的玩家或者外围的下注限红
 		if (len(p.SitBet) > 0 || !p.isSit()) && req.Bet > r.betHighMark {
 			result = 7
@@ -441,7 +546,7 @@ func (r *NiuNiuRoom) onBetReq(session *network.ClientSession, msg proto.Message)
 	rsp := &pb.BetRsp{
 		Result: result,
 	}
-	r.sendMsgTo(p.Uid, "NiuNiu/OnBetRsp", pb.MsgID_BET_RSP, rsp)
+	r.sendMsgToSession(session, pb.MsgID_BET_RSP, rsp)
 
 	if result != 0 {
 		return
@@ -454,32 +559,32 @@ func (r *NiuNiuRoom) onBetReq(session *network.ClientSession, msg proto.Message)
 
 	bro := &pb.BetBro{
 		List: []*pb.BetInfo{
-			&pb.BetInfo{
-				Uid:      session.GetUserIdInt64(),
+			{
+				Uid:      p.Uid,
 				Sit:      req.Sit,
 				Bet:      req.Bet,
 				XianBet:  sp.getSitBet(req.Sit),
 				TotalBet: r.totalBet[req.Sit],
 				Gold:     p.Gold - float32(p.TotalBet),
+				SitBet:   p.getSitBet(req.Sit),
 			},
 		},
 		BetHighMark:    r.betHighMark,
 		NotBetHighMark: r.notBetHighMark,
 	}
-	r.sendMsgToAll("NiuNiu/OnBetBro", pb.MsgID_BET_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_BET_BRO, bro)
 }
 
 // 玩家下注
 func (r *NiuNiuRoom) onBetPrevReq(session *network.ClientSession, msg proto.Message) {
-	p := r.getPlayer(session.GetUserIdInt64())
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
 
 	var result int32 = 0
 	for {
-		if p == nil {
-			result = 1
-			break
-		}
-
 		if r.stage != pb.GameStage_STAGE_BET {
 			result = 2
 			break
@@ -532,15 +637,18 @@ func (r *NiuNiuRoom) onBetPrevReq(session *network.ClientSession, msg proto.Mess
 	rsp := &pb.BetPrevRsp{
 		Result: result,
 	}
-	r.sendMsgTo(p.Uid, "NiuNiu/OnBetPrevRsp", pb.MsgID_BET_PREV_RSP, rsp)
 
 	if result != 0 {
+		r.sendMsgToSession(session, pb.MsgID_BET_PREV_RSP, rsp)
 		return
 	}
 
 	betList := make([]*pb.BetInfo, 0)
 	for k, v := range p.PreSitBet {
 		sp := r.getSitPlayer(k)
+		if sp == nil {
+			continue
+		}
 		r.totalBet[k] += v.bet
 		p.setSitBet(k, v.bet, v.uid)
 		r.addBet(k, p.Uid)
@@ -553,6 +661,7 @@ func (r *NiuNiuRoom) onBetPrevReq(session *network.ClientSession, msg proto.Mess
 			TotalBet: r.totalBet[k],
 			Uid:      p.Uid,
 			Gold:     p.Gold - float32(p.TotalBet),
+			SitBet:   p.getSitBet(k),
 		})
 	}
 
@@ -563,19 +672,19 @@ func (r *NiuNiuRoom) onBetPrevReq(session *network.ClientSession, msg proto.Mess
 		BetHighMark:    r.betHighMark,
 		NotBetHighMark: r.notBetHighMark,
 	}
-	r.sendMsgToAll("NiuNiu/OnBetListBro", pb.MsgID_BET_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_BET_BRO, bro)
 }
 
 // 玩家抢庄
 func (r *NiuNiuRoom) onRobBankReq(session *network.ClientSession, _ proto.Message) {
-	p := r.getPlayer(session.GetUserIdInt64())
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
 	var result int32 = 0
 	for {
-		if p == nil {
-			result = 1
-			break
-		}
-
 		if r.stage != pb.GameStage_STAGE_ROB_BANKER {
 			result = 2
 			break
@@ -593,22 +702,21 @@ func (r *NiuNiuRoom) onRobBankReq(session *network.ClientSession, _ proto.Messag
 		Result: result,
 	}
 
-	r.sendMsgTo(p.Uid, "NiuNiu/OnRobBankerRsp", pb.MsgID_ROB_BANKER_RSP, rsp)
-	return
+	r.sendMsgToSession(session, pb.MsgID_ROB_BANKER_RSP, rsp)
 }
 
 // 搓牌
 func (r *NiuNiuRoom) onPeekReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
 	req := msg.(*pb.PeekReq)
-	p := r.getPlayer(session.GetUserIdInt64())
 	var sp *Player
 	var result int32 = 0
 	for {
-		if p == nil {
-			result = 1
-			break
-		}
-
 		if r.stage != pb.GameStage_STAGE_PEEK {
 			result = 2
 			break
@@ -637,7 +745,7 @@ func (r *NiuNiuRoom) onPeekReq(session *network.ClientSession, msg proto.Message
 	}
 
 	if result != 0 {
-		r.sendMsgTo(p.Uid, "NiuNiu/OnPeekRsp", pb.MsgID_PEEK_RSP, rsp)
+		r.sendMsgToSession(session, pb.MsgID_PEEK_RSP, rsp)
 		return
 	}
 
@@ -654,25 +762,25 @@ func (r *NiuNiuRoom) onPeekReq(session *network.ClientSession, msg proto.Message
 			Cards: sp.packCard(),
 		},
 	}
-	r.sendMsgTo(p.Uid, "NiuNiu/OnPeekRsp", pb.MsgID_PEEK_RSP, rsp)
+	r.sendMsgToSession(session, pb.MsgID_PEEK_RSP, rsp)
 
 	bro := &pb.PeekBro{
 		Uid: p.Uid,
 		Sit: sp.Sit,
 	}
 
-	r.sendMsgToAll("NiuNiu/OnPeekBro", pb.MsgID_PEEK_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_PEEK_BRO, bro)
 }
 
 func (r *NiuNiuRoom) onShowReq(session *network.ClientSession, _ proto.Message) {
-	p := r.getPlayer(session.GetUserIdInt64())
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
 	var result int32 = 0
 	for {
-		if p == nil {
-			result = 1
-			break
-		}
-
 		if r.stage != pb.GameStage_STAGE_PEEK {
 			result = 2
 			break
@@ -689,7 +797,7 @@ func (r *NiuNiuRoom) onShowReq(session *network.ClientSession, _ proto.Message) 
 	rsp := &pb.ShowRsp{
 		Result: result,
 	}
-	r.sendMsgTo(p.Uid, "NiuNiu/OnShowRsp", pb.MsgID_SHOW_RSP, rsp)
+	r.sendMsgToSession(session, pb.MsgID_SHOW_RSP, rsp)
 
 	if result != 0 || p.IsShow {
 		return
@@ -709,9 +817,265 @@ func (r *NiuNiuRoom) onShowReq(session *network.ClientSession, _ proto.Message) 
 		},
 	}
 
-	r.sendMsgToAll("NiuNiu/OnShowBro", pb.MsgID_SHOW_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_SHOW_BRO, bro)
 
 	if r.isAllShow() {
 		r.StartTimer(time.Second, r.onSettle)
 	}
+}
+
+func (r *NiuNiuRoom) onSendEmojiReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
+	req := msg.(*pb.SendEmojiReq)
+	rsp := &pb.SendEmojiRsp{}
+
+	for {
+		break
+	}
+
+	if rsp.Result != 0 {
+		r.sendMsgToSession(session, pb.MsgID_SEND_EMOJI_RSP, rsp)
+		return
+	}
+
+	bro := &pb.SendEmojiBro{
+		Sender:   p.Uid,
+		Receiver: req.Receiver,
+		EmojiId:  req.EmojiId,
+	}
+	r.sendMsgToAll(pb.MsgID_SEND_EMOJI_BRO, bro)
+}
+
+// 玩家下注
+func (r *NiuNiuRoom) onTurnBankerReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
+	req := msg.(*pb.TurnBankerReq)
+	rsp := &pb.TurnBankerRsp{}
+	for {
+		if r.stage != pb.GameStage_STAGE_TURN_BANKER {
+			rsp.Result = -1
+			break
+		}
+
+		if r.banker != p.Uid {
+			rsp.Result = 1
+			break
+		}
+
+		break
+	}
+
+	if rsp.Result != 0 {
+		r.sendMsgToSession(session, pb.MsgID_TURN_BANKER_RSP, rsp)
+		return
+	}
+
+	bro := &pb.TurnBankerBro{
+		Uid:     p.Uid,
+		Confirm: req.Confirm,
+	}
+	r.sendMsgToAll(pb.MsgID_TURN_BANKER_BRO, bro)
+
+	if req.Confirm {
+		r.StopTimer()
+		r.onNextRound()
+	} else {
+		r.refuseBankerList = append(r.refuseBankerList, p.Uid)
+		r.onTurnBanker()
+	}
+}
+
+func (r *NiuNiuRoom) onSetIMMuteReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
+	req := msg.(*pb.SetImMuteReq)
+	rsp := &pb.SetImMuteRsp{
+		TargetUid: req.TargetUid,
+		Muted:     req.Muted,
+	}
+
+	for {
+		if req.TargetUid == p.Uid {
+			rsp.Result = 3
+			break
+		}
+
+		if req.TargetUid <= 0 {
+			rsp.Result = 2
+			break
+		}
+
+		if r.getPlayer(req.TargetUid) == nil && !roomim.HasPlayerMute(r.voiceMute, p.Uid, req.TargetUid) {
+			rsp.Result = 2
+			break
+		}
+
+		imMuteUids, err := roomim.UpdatePlayerMute(r.roomId, r.config.RoomLast, r.createTime, r.voiceMute, p.Uid, req.TargetUid, req.Muted)
+		rsp.ImMuteUids = imMuteUids
+		if err != nil {
+			logger.Errorf("roomim.UpdatePlayerMute failed, roomId=%v, uid=%v, targetUid=%v, muted=%v, err=%v",
+				r.roomId, p.Uid, req.TargetUid, req.Muted, err)
+			rsp.Result = 4
+		}
+		break
+	}
+
+	r.sendMsgToSession(session, pb.MsgID_SET_IM_MUTE_RSP, rsp)
+}
+
+func (r *NiuNiuRoom) onSendRedPacketReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
+	req := msg.(*pb.SendRedPacketReq)
+	rsp := roomcoin.ValidateSendRedPacket(p.Uid, p.RemainGold, req, r.getPlayer(req.Receiver) != nil)
+
+	if rsp.Result != 0 {
+		r.sendMsgToSession(session, pb.MsgID_SEND_RED_PACKET_RSP, rsp)
+		return
+	}
+
+	senderUID := p.Uid
+	receiverUID := req.Receiver
+	amount := req.Amount
+
+	roomcoin.SendRedPacketAsync(senderUID, req, func(result *pb.SendRedPacketRsp, bro *pb.SendRedPacketBro) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				logger.Errorf("send red packet notify failed, sender=%d, receiver=%d, err=%v", senderUID, receiverUID, rec)
+			}
+		}()
+
+		r.PutFunc(func() {
+			if result.Result != 0 {
+				logger.Errorf("send red packet failed, sender=%d, receiver=%d, amount=%d, err=%v", senderUID, receiverUID, amount, result.Msg)
+				r.sendMsgTo(senderUID, pb.MsgID_SEND_RED_PACKET_RSP, result)
+				return
+			}
+
+			r.sendMsgTo(senderUID, pb.MsgID_SEND_RED_PACKET_RSP, result)
+
+			bro := &pb.SendRedPacketBro{
+				Sender:   senderUID,
+				Receiver: receiverUID,
+				Amount:   amount,
+			}
+			r.sendMsgToAll(pb.MsgID_SEND_RED_PACKET_BRO, bro)
+		})
+	})
+}
+
+func (r *NiuNiuRoom) onBuyInReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
+	req := msg.(*pb.BuyInReq)
+	rsp := &pb.BuyInRsp{}
+	_ = req
+	for {
+		if req.Num < r.config.MinBuyIn {
+			rsp.Result = 1
+			break
+		}
+
+		if req.Num > p.StashGold+p.RemainGold {
+			rsp.Result = 2
+			break
+		}
+
+		break
+	}
+
+	if rsp.Result != 0 {
+		r.sendMsgToSession(session, pb.MsgID_BUY_IN_RSP, rsp)
+		return
+	}
+
+	p.buyIn(req.Num)
+	p.BuyInStart = time.Time{}
+	r.DelDelayCall(fmt.Sprintf("buy_in_%v", p.Uid))
+
+	bro := &pb.BuyInBro{
+		Num: req.Num,
+	}
+	rsp.Gold = int32(p.Gold)
+	rsp.StashGold = p.StashGold
+	rsp.RemainGold = p.RemainGold
+	r.sendMsgToAll(pb.MsgID_BUY_IN_BRO, bro)
+}
+
+func (r *NiuNiuRoom) onRetrieveReq(session *network.ClientSession, msg proto.Message) {
+	p := r.getPlayer(session.GetUserId())
+	if p == nil {
+		session.CloseNoCallback()
+		return
+	}
+
+	req := msg.(*pb.RetrieveReq)
+	rsp := &pb.RetrieveRsp{}
+	for {
+		if !p.isSit() {
+			rsp.Result = 2
+			break
+		}
+		if p.Gold < float32(req.Num)+float32(r.config.RetrieveGold) {
+			rsp.Result = 1
+			break
+		}
+
+		break
+	}
+
+	if rsp.Result != 0 {
+		r.sendMsgToSession(session, pb.MsgID_RETRIEVE_RSP, rsp)
+		return
+	}
+
+	if req.Auto && !p.IsPlay {
+		req.Num = int32(p.Gold) - r.config.RetrieveGold
+	}
+
+	if req.Auto || req.Num > 0 {
+		if !p.IsPlay {
+			p.Gold -= float32(req.Num)
+			p.StashGold += req.Num
+			bro := &pb.RetrieveBro{}
+			bro.List = append(bro.List, &pb.RetrieveInfo{
+				Uid:       p.Uid,
+				Gold:      int32(p.Gold),
+				StashGold: p.StashGold,
+			})
+
+			r.sendMsgToAll(pb.MsgID_RETRIEVE_BRO, bro)
+			rsp.Status = 1
+		} else {
+			rsp.Status = 2
+			r.retrieveList = append(r.retrieveList, &RetrieveInfo{
+				Uid: p.Uid,
+				Num: req.Num,
+			})
+		}
+	}
+	p.AutoRetrieve = req.Auto
+	r.sendMsgToSession(session, pb.MsgID_RETRIEVE_RSP, rsp)
 }

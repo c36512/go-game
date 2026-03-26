@@ -19,10 +19,12 @@ type Player struct {
 	Sit          int32              //座位编号 1-N，如果没有坐下为0
 	OfflineTime  int64              //玩家离线时间(ms)，在线用0
 	OfflineRound int32              //离线的局数
-	Gold         float32            //带入的金币数量
+	Gold         float32            //带入的金币数量(买入筹码)
+	StashGold    int32              //暂存筹码
+	RemainGold   int32              //剩余筹码
 	IsReady      bool               //是否准备
 	NickName     string             //昵称
-	Headurl      string             //头像连接
+	HeadId       int32              //头像ID，1-10
 	IsShow       bool               //是否亮牌
 	LeaveStatus  int32              //0表示未离开，1表示主动离开下一局会清除离开的玩家
 	IsPlay       bool               //本局是否参与游戏
@@ -31,8 +33,11 @@ type Player struct {
 	Cards        []Card             //手牌
 	NiuType      NiuType            //牛类型
 	TotalBet     int32              //玩家当前下注额度
-	KeepSitStart time.Time          //离桌留座开始的时间(秒），如果没有离桌留座，那么为-1
+	KeepSitStart time.Time          //离桌留座开始的时间(秒），如果没有离桌留座，那么为Zero
 	IsXian       bool               //是否为闲家
+	BuyInStart   time.Time          //玩家买入开始的时间
+	RoundBuyIn   int32              //本局买入，不包括从暂存里买入的
+	AutoRetrieve bool               //是否自动撤码
 }
 
 func NewPlayer(uid int64, gold float32) *Player {
@@ -53,6 +58,25 @@ func (p *Player) isKeepSit() bool {
 
 func (p *Player) isSit() bool {
 	return p.Sit > 0
+}
+
+func (p *Player) isBuyIn() bool {
+	return !p.BuyInStart.IsZero()
+}
+
+func (p *Player) buyIn(num int32) {
+	p.Gold += float32(num)
+	p.StashGold -= num
+	if p.StashGold < 0 {
+		p.RemainGold += p.StashGold
+		p.RoundBuyIn -= p.StashGold
+		p.StashGold = 0
+	}
+}
+
+func (p *Player) retrive(num int32) {
+	p.StashGold += num
+	p.Gold -= float32(num)
 }
 
 func (p *Player) getMaxBetSit() int32 {
@@ -96,26 +120,38 @@ func (p *Player) getKeepSitTag() string {
 	return fmt.Sprintf("keep_sit_%v", p.Uid)
 }
 
-func (p *Player) packPlayer(show bool) *pb.PlayerInfo {
+func (p *Player) packPlayer(show bool, isSelf bool) *pb.PlayerInfo {
 	msg := &pb.PlayerInfo{
-		Gold:     p.Gold,
-		Sit:      p.Sit,
-		Nickname: p.NickName,
-		Headurl:  p.Headurl,
-		IsOnline: p.OfflineTime == 0,
-		Uid:      p.Uid,
-		SitBet:   make(map[int32]int32),
-		Cards:    make([]*pb.Card, 0),
+		Gold:         p.Gold,
+		Sit:          p.Sit,
+		Nickname:     p.NickName,
+		HeadId:       p.HeadId,
+		IsOnline:     p.OfflineTime == 0,
+		Uid:          p.Uid,
+		SitBet:       make(map[int32]int32),
+		Cards:        make([]*pb.Card, 0),
+		AutoRetrieve: p.AutoRetrieve,
+		StashGold:    p.StashGold,
 	}
 
 	if p.KeepSitStart.IsZero() {
 		msg.KeepSitRemain = -1
 	} else {
-		msg.KeepSitRemain = max(0, viper.GetInt32("game.keep_sit_time")-int32(time.Now().Sub(p.KeepSitStart).Seconds()))
+		msg.KeepSitRemain = max(0, viper.GetInt32("game.keep_sit_time")-int32(time.Since(p.KeepSitStart).Seconds()))
+	}
+
+	if p.BuyInStart.IsZero() {
+		msg.BuyinRemain = -1
+	} else {
+		msg.BuyinRemain = max(0, viper.GetInt32("game.buyin_time")-int32(time.Since(p.BuyInStart).Seconds()))
 	}
 
 	for k, v := range p.SitBet {
 		msg.SitBet[k] = v.bet
+	}
+
+	if isSelf {
+		msg.RemainGold = p.RemainGold
 	}
 
 	for _, v := range p.Cards {
@@ -185,8 +221,4 @@ func (p *Player) online() {
 	p.OfflineTime = 0
 	p.OfflineRound = 0
 	p.LeaveStatus = 0
-}
-
-func (p *Player) isOnline() bool {
-	return p.OfflineTime == 0
 }

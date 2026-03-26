@@ -7,7 +7,7 @@ import (
 )
 
 var dontNeedLoginCmdKey = map[uint32]struct{}{
-	key(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_JOIN_REQ)): struct{}{},
+	key(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_JOIN_REQ)): {},
 }
 
 type HandlerFunc func(*network.ClientSession, *handler.NetPacket)

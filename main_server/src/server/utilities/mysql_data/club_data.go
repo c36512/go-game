@@ -28,9 +28,9 @@ func QueryUserClubList(userId int) ([]UserClubItemDB, error) {
 	var rows []UserClubItemDB
 
 	// 使用 GORM 链式调用，对应存储过程 Club_GetUserClub 的 SQL
-	result := db.Table("DJH_AccountsDB.ClubUser AS a").
+	result := db.Table("djh_accountsdb.clubuser AS a").
 		Select("a.ClubId, a.Identify, b.ClubName, b.MasterId").
-		Joins("INNER JOIN DJH_AccountsDB.Club AS b ON a.ClubId = b.ClubId").
+		Joins("INNER JOIN djh_accountsdb.club AS b ON a.ClubId = b.ClubId").
 		Where("a.UserId = ?", userId).
 		Find(&rows)
 
@@ -67,7 +67,7 @@ func QueryClubDetail(clubId int) (*ClubDetailDB, error) {
 	}
 
 	var club ClubDetailDB
-	result := db.Table("DJH_AccountsDB.Club").
+	result := db.Table("djh_accountsdb.club").
 		Where("ClubId = ?", clubId).
 		First(&club)
 

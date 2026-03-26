@@ -1,7 +1,6 @@
 package network
 
 import (
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -55,12 +54,8 @@ func (s *ClientSession) SetInterface(key string, val interface{}) {
 	s.KV.Store(key, val)
 }
 
-func (s *ClientSession) GetUserIdInt64() int64 {
+func (s *ClientSession) GetUserId() int64 {
 	return s.UserID
-}
-
-func (s *ClientSession) GetUserId() string {
-	return strconv.Itoa(int(s.UserID))
 }
 
 func (s *ClientSession) Send(mainCmd, subCmd uint16, body []byte) {

@@ -11,7 +11,7 @@ type ShopListDB struct {
 
 // TableName 指定表名
 func (ShopListDB) TableName() string {
-	return "DJH_WebDB.Group"
+	return "DJH_WebDB.group"
 }
 
 // GameItemDB 游戏列表数据库查询结果映射

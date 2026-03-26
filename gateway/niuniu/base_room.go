@@ -19,6 +19,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/liangdas/mqantserver/gateway/common"
 	"github.com/liangdas/mqantserver/gateway/network"
 	"github.com/liangdas/mqantserver/internal/logger"
 	"github.com/liangdas/mqantserver/protocol/pb"
@@ -40,6 +41,8 @@ type BaseRoom struct {
 	NetPktChan  chan *network.SessionPacket
 	OfflineChan chan int64
 	DelayCalls  []*DelayCallInfo
+	roomId      string
+	name        string
 }
 
 func (r *BaseRoom) Register(id string, f interface{}) {
@@ -82,13 +85,11 @@ func (r *BaseRoom) AddDelayCall(tag string, d time.Duration, cb func()) {
 *
 协成安全,任意协成可调用
 */
-func (r *BaseRoom) PutFunc(f func()) error {
+func (r *BaseRoom) PutFunc(f func()) {
 	r.MsgChan <- f
-
-	return nil
 }
 
-func (r *BaseRoom) sendMsgTo(rid int64, topic string, subCmd pb.MsgID, msg proto.Message) error {
+func (r *BaseRoom) sendMsgTo(rid int64, subCmd pb.MsgID, msg proto.Message) error {
 	body, err := proto.Marshal(msg)
 	if err != nil {
 		return err
@@ -99,14 +100,32 @@ func (r *BaseRoom) sendMsgTo(rid int64, topic string, subCmd pb.MsgID, msg proto
 	}
 
 	if logger.Enabled(zapcore.DebugLevel) {
-		logger.Debugf("sendMsgTo %v:mainCmd=%v,subCmd=%v,data=%v,bodyLen=%v",
-			rid, pb.ModuleID_MODULE_NIUNIU, subCmd, protoToJson(msg), len(body))
+		logger.Debugf("sendMsgToSession %v:RoomId=%v,mainCmd=%v,subCmd=%v,data=%v,bodyLen=%v",
+			rid, r.roomId, pb.ModuleID_MODULE_NIUNIU, subCmd, common.ProtoToJson(msg), len(body))
 	}
 
 	return nil
 }
 
-func (r *BaseRoom) sendMsgExcept(rid int64, topic string, subCmd pb.MsgID, msg proto.Message) error {
+func (r *BaseRoom) sendMsgToSession(s *network.ClientSession, subCmd pb.MsgID, msg proto.Message) error {
+	if s == nil {
+		return nil
+	}
+
+	body, err := proto.Marshal(msg)
+	if err != nil {
+		return err
+	}
+
+	s.Send(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(subCmd), body)
+	if logger.Enabled(zapcore.DebugLevel) {
+		logger.Debugf("sendMsgToSession %v:RoomId=%v,mainCmd=%v,subCmd=%v,data=%v,bodyLen=%v",
+			s.GetUserId(), r.roomId, pb.ModuleID_MODULE_NIUNIU, subCmd, common.ProtoToJson(msg), len(body))
+	}
+	return nil
+}
+
+func (r *BaseRoom) sendMsgExcept(rid int64, subCmd pb.MsgID, msg proto.Message) error {
 	body, err := proto.Marshal(msg)
 	if err != nil {
 		return err
@@ -120,14 +139,14 @@ func (r *BaseRoom) sendMsgExcept(rid int64, topic string, subCmd pb.MsgID, msg p
 	}
 
 	if logger.Enabled(zapcore.DebugLevel) {
-		logger.Debugf("sendMsgExcept %v:mainCmd=%v,subCmd=%v,data=%v,bodyLen=%v",
-			rid, pb.ModuleID_MODULE_NIUNIU, subCmd, protoToJson(msg), len(body))
+		logger.Debugf("sendMsgExcept %v:RoomId=%v,mainCmd=%v,subCmd=%v,data=%v,bodyLen=%v",
+			rid, r.roomId, pb.ModuleID_MODULE_NIUNIU, subCmd, common.ProtoToJson(msg), len(body))
 	}
 
 	return nil
 }
 
-func (r *BaseRoom) sendMsgToAll(topic string, subCmd pb.MsgID, msg proto.Message) error {
+func (r *BaseRoom) sendMsgToAll(subCmd pb.MsgID, msg proto.Message) error {
 	body, err := proto.Marshal(msg)
 	if err != nil {
 		return err
@@ -138,8 +157,8 @@ func (r *BaseRoom) sendMsgToAll(topic string, subCmd pb.MsgID, msg proto.Message
 	}
 
 	if logger.Enabled(zapcore.DebugLevel) {
-		logger.Debugf("sendMsgToAll:mainCmd=%v,subCmd=%v,data=%v,bodyLen=%v",
-			pb.ModuleID_MODULE_NIUNIU, subCmd, protoToJson(msg), len(body))
+		logger.Debugf("sendMsgToAll:RoomId=%v,mainCmd=%v,subCmd=%v,data=%v,bodyLen=%v", r.roomId,
+			pb.ModuleID_MODULE_NIUNIU, subCmd, common.ProtoToJson(msg), len(body))
 	}
 
 	return nil

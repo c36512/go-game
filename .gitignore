@@ -1,3 +1,5 @@
+docker-compose.yaml
+.vscode
 /server/niuniu/pb/*.go
 server/main_server/bin/server.exe
 server/main_server/bin/server.exe~
@@ -10,3 +12,5 @@ main_server/bin/server.exe~
 server/main_server/bin/conf/server.json
 docker-compose.yaml
 .idea/
+
+gateway.dev.yaml

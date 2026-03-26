@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>牛牛协议全量可视化测试面板</title>
+  <script src="./javascripts/protobuf.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121933;
+      --panel-2: #1b2550;
+      --line: #2f3a69;
+      --text: #eef2ff;
+      --muted: #9fb0e8;
+      --ok: #5be49b;
+      --warn: #ffd166;
+      --err: #ff6b6b;
+      --btn: #2d6cdf;
+      --btn-hover: #3e7bf0;
+      --btn-mock: #4b3aa3;
+      --btn-mock-hover: #5d49c2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 500px at 10% -10%, #1f2b61 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, var(--panel) 0%, #101731 100%);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .panel h2, .panel h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .controls label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #0d1430;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #6f89ff;
+      box-shadow: 0 0 0 2px rgba(111, 137, 255, 0.2);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #fff;
+      cursor: pointer;
+      font-size: 12px;
+      transition: transform 120ms ease, background 120ms ease;
+    }
+
+    button:active { transform: translateY(1px); }
+
+    .btn-main { background: var(--btn); }
+    .btn-main:hover { background: var(--btn-hover); }
+
+    .btn-mock { background: var(--btn-mock); }
+    .btn-mock:hover { background: var(--btn-mock-hover); }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+
+    .status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status .ok { color: var(--ok); }
+    .status .err { color: var(--err); }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+      max-height: 300px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .btn-grid button {
+      text-align: left;
+      line-height: 1.3;
+      min-height: 42px;
+    }
+
+    .log-box {
+      height: 760px;
+      overflow: auto;
+      background: #070c1c;
+      border: 1px solid #2a355f;
+      border-radius: 10px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .line-info { color: #d6defe; }
+    .line-ok { color: var(--ok); }
+    .line-warn { color: var(--warn); }
+    .line-err { color: var(--err); }
+
+    @media (max-width: 1120px) {
+      .wrap { grid-template-columns: 1fr; }
+      .log-box { height: 440px; }
+      .btn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <div class="panel">
+        <h2>连接与公共参数</h2>
+        <div class="muted">左侧是可发给服务器的 Req 协议按钮；右侧是 S2C 协议本地模拟按钮（不发网络）。</div>
+
+        <div class="controls">
+          <label>WebSocket 地址
+            <input id="wsUrl" value="ws://127.0.0.1:8080/ws" />
+          </label>
+          <label>MainCmd
+            <input id="mainCmd" type="number" value="666" />
+          </label>
+          <label>RoomID
+            <input id="roomId" value="room_demo_001" />
+          </label>
+          <label>Uid
+            <input id="uid" type="number" value="10001" />
+          </label>
+          <label>Token
+            <input id="token" value="token_demo" />
+          </label>
+          <label>Gold
+            <input id="gold" type="number" value="10000" />
+          </label>
+          <label>Sit
+            <input id="sit" type="number" value="1" />
+          </label>
+          <label>Bet
+            <input id="bet" type="number" value="10" />
+          </label>
+          <label>ClubID
+            <input id="clubId" value="club_demo_001" />
+          </label>
+          <label>NickName
+            <input id="nick" value="CarryTester" />
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnConnect" class="btn-main">连接</button>
+          <button id="btnDisconnect" class="btn-main">断开</button>
+          <button id="btnHeartbeat" class="btn-main">快速心跳(93)</button>
+          <button id="btnClearLog" class="btn-ghost">清空日志</button>
+        </div>
+
+        <div class="status" id="connStatus">连接状态：<span class="err">未连接</span></div>
+      </div>
+
+      <div class="panel" style="margin-top: 12px;">
+        <h3>客户端可发送 Req 协议按钮（C2S）</h3>
+        <div class="btn-grid" id="sendBtnGrid"></div>
+      </div>
+
+      <div class="panel" style="margin-top: 12px;">
+        <h3>服务端协议本地模拟按钮（S2C Mock）</h3>
+        <div class="btn-grid" id="mockBtnGrid"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>实时日志</h2>
+      <div class="muted">会打印：连接状态、发包头、收包头、protobuf 解码结果、异常。</div>
+      <div id="logBox" class="log-box"></div>
+    </div>
+  </div>
+
+  <script>
+    const PROTO_TEXT = `
+syntax = "proto3";
+
+// package 决定了 proto 文件内部的命名空间
+package proto;
+
+// go_package 决定了生成的 .pb.go 文件的包名和存放路径
+// 建议指向：项目名/生成的代码存放目录/包名
+option go_package = "../pb";
+
+/*
+  协议说明：
+  8字节 ver(1)|check(1)|packet_size(2,LE)|main_cmd(2,LE)|sub_cmd(2,LE)
+  紧跟 body_len(2,LE) + body(body_len)
+  packet_sz == 8 + 2 + body_len
+*/
+
+enum ModuleID {
+  MODULE_NONE = 0;
+  MODULE_NIUNIU = 666;
+}
+
+//消息ID
+enum MsgID {
+  MSG_NIUNIU_NONE = 0;
+  //创建房间
+  CREATE_ROOM_REQ = 1;
+  CREATE_ROOM_RSP = 2;
+  //删除房间
+  DELETE_ROOM_REQ = 3;
+  DELETE_ROOM_RSP = 4;
+  DELETE_ROOM_BRO = 5;
+  //加入游戏
+  JOIN_REQ = 10;
+  JOIN_RSP = 11;
+  JOIN_BRO = 12;
+  //离开房间
+  LEAVE_REQ = 15;
+  LEAVE_RSP = 16;
+  LEAVE_BRO = 17;
+  //坐下
+  SIT_REQ = 20;
+  SIT_RSP = 21;
+  SIT_BRO = 22;
+  //离桌留座
+  KEEP_SIT_REQ = 27;
+  KEEP_SIT_RSP = 28;
+  KEEP_SIT_BRO = 29;
+  //准备
+  READY_REQ = 30;
+  READY_RSP = 31;
+  READY_BRO = 32;
+  //下注
+  BET_REQ = 40;
+  BET_RSP = 41;
+  BET_BRO = 42;
+  //续押
+  BET_PREV_REQ = 45;
+  BET_PREV_RSP = 46;
+  //抢庄
+  ROB_BANKER_REQ = 50;
+  ROB_BANKER_RSP = 51;
+  ROB_BANKER_BRO = 52;
+  //发牌(服务器主动通知)
+  DEAL_NOT = 60;
+  //看牌
+  PEEK_REQ = 70;
+  PEEK_RSP = 71;
+  PEEK_BRO = 72;
+  //亮牌
+  SHOW_REQ = 80;
+  SHOW_RSP = 81;
+  SHOW_BRO = 82;
+  //结算
+  SETTLEMENT_BRO = 90;
+	CARD_DISPATCH_REQ = 91;
+	CARD_DISPATCH_RSP = 92;
+  HEARTBEAT_REQ = 93;
+  HEARTBEAT_RSP = 94;
+
+  //本局开始
+  NEXTROUND_BRO = 100;
+
+  //更新游戏状态
+  ROUND_STATUS_BRO = 110;
+  //大厅数据通知
+  GET_LOBBY_ROOM_REQ = 120;
+  GET_LOBBY_ROOM_RSP = 121;
+  //房间数据更新提醒
+  LOBBY_ROOM_INFO_NOT = 122;
+}
+
+enum GameMode {
+  MODE_UNKNOWN = 0;
+  //抢庄模式
+  MODE_ROB_BANKER = 1;
+  //轮庄
+  MODE_TURN_BANKER = 3;
+}
+
+//游戏阶段
+enum GameStage {
+  STAGE_UNKNOWN = 0;
+  //玩家准备
+  STAGE_WAIT_READY = 1;
+  //玩家下注
+  STAGE_BET = 2;
+  //如果是抢庄模式发3张，否则发5张
+  STAGE_DEAL = 3;
+  //抢庄或者轮庄
+  STAGE_ROB_BANKER = 4;
+  //抢庄模式下的发牌阶段2，如果不是抢庄模式，不会有这个阶段
+  STAGE_DEAL_2 = 5;
+  //看牌（咪牌）
+  STAGE_PEEK = 6;
+  //结算前亮牌，系统强制全部亮牌，(先屏蔽，和结算数据一块下发)
+  //STAGE_SHOW = 7;
+  //结算
+  STAGE_SETTLEMENT = 8;
+  //本局开始
+  STAGE_NEXT_ROUND = 9;
+  //解散中
+  STAGE_DISMISS = 10;
+}
+
+//牌、牌型
+enum Suit {
+  SUIT_UNKNOWN = 0;
+  DIAMOND = 1;
+  CLUB = 2;
+  HEART = 3;
+  SPADE = 4;
+}
+
+enum Rank {
+  RANK_UNKNOWN = 0;
+  A = 1;
+  TWO = 2;
+  THREE = 3;
+  FOUR = 4;
+  FIVE = 5;
+  SIX = 6;
+  SEVEN = 7;
+  EIGHT = 8;
+  NINE = 9;
+  TEN = 10;
+  J = 11;
+  Q = 12;
+  K = 13;
+}
+
+enum NiuType {
+  NIU_NONE = 0;
+  NIU_1 = 1;
+  NIU_2 = 2;
+  NIU_3 = 3;
+  NIU_4 = 4;
+  NIU_5 = 5;
+  NIU_6 = 6;
+  NIU_7 = 7;
+  NIU_8 = 8;
+  NIU_9 = 9;
+  NIU_NIU = 10;
+  BOMB = 11;
+  FIVE_FLOWER = 12;
+  FIVE_SMALL = 13;
+}
+
+//单张牌
+message Card {
+  Suit suit = 1;
+  Rank rank = 2;
+}
+
+//手牌
+message HandCards {
+  repeated Card cards = 1; // 5 张
+}
+
+//手牌最大判断结果
+message HandResult {
+  NiuType type = 1;
+  float multiplier = 2;
+  HandCards sorted_card = 3;
+}
+
+message PlayerInfo {
+  //下注额度
+  int32 bet = 1;
+  //金币总数
+  float gold = 2;
+  //座位编号 1-N，如果 sit 为0，表示为旁观玩家
+  int32 sit = 3;
+  string nickname = 4;
+  string headurl = 5;
+  //玩家对每个座位的投注
+  map<int32, int32> sit_bet = 6;
+  repeated Card cards = 7;
+  bool is_online = 8;
+  int64 uid = 9;
+  HandResult hand_result = 10;
+  //离桌留座剩余时间，-1表示没有离桌留座
+  int32 keep_sit_remain = 11;
+}
+
+message GameConfig {
+  //庄家模式，1抢庄，2固定庄，3轮庄，4上庄，5通比
+  GameMode banker_mode = 1;
+  //是否开启外围下注模式,固定庄模式和上庄模式可开启外围模式
+  bool outer_bet = 2;
+  //是否合庄
+  bool is_corp = 3;
+  //合庄需要资金
+  float corp_gold = 4;
+  //合庄限制最少人数
+  int32 corp_min = 5;
+  //合庄限制最多人数
+  int32 corp_max = 6;
+  //房间进入所需金币门槛
+  int32 enter_gold = 7;
+  //上庄需要条件
+  int32 banker_gold = 8;
+  //是否可撤码
+  bool can_retrieve = 9;
+  //是否可以咪牌
+  bool can_mi_card = 10;
+  //屏蔽的ip列表
+  repeated string ban_ips = 11;
+  //牛的倍数，0无牛，1牛1-牛6,2牛7-牛8,3牛9,4炸弹，5牛牛、五花牛、五小牛
+  //弃用，这个客户端不能设置
+  repeated float multiple = 12;
+  //轮庄局数
+  int32 max_turn_round = 13;
+  //底注
+  int32 low_bet = 14;
+  //最低带入金币，玩家资金低于这个值不能坐下
+  int32 low_mark_sit = 15;
+  //低于这个值会被强制站起
+  int32 low_mark_stand = 16;
+  //最低人数可以开始
+  int32 min_player = 17;
+  //不能超过这个人数上限
+  int32 max_player = 18;
+  //可以下注的额度
+  repeated int32 bets = 19;
+  //座位数
+  int32 max_sit = 20;
+  //房间时长（分钟）
+  int32 room_last = 21;
+}
+
+message CreateRoomReq {
+  string room_id = 1;
+  GameConfig config = 2;
+}
+
+message CreateRoomRsp {
+  //1房间已存在，2创建房间失败
+  int32 result = 1;
+  string room_id = 2;
+}
+
+message DeleteRoomReq {
+  string room_id = 1;
+  //0本回合结束后解散，1立即解散
+  int32 del_type = 2;
+}
+
+message DeleteRoomRsp {
+  int32 result = 1;
+}
+
+message DeleteRoomBro {
+  string room_id = 1;
+}
+
+//协议定义,*Req为客户端主动请求，服务器会回复*Rsp；
+//*Not为服务器主动通知客户端；
+//*Bro为服务器广播给玩家
+//加入房间
+message JoinReq {
+  string room_id = 1;
+  int64 uid = 2;
+  string token = 3;
+  int32 gold = 4;
+  int32 head_id = 5;
+  string nick_name = 6;
+}
+
+message JoinRsp {
+  //1房间人数已满,2房间不存在或者已经解散
+  int32 result = 1;
+  GameStage stage = 2;
+  //玩家列表
+  repeated PlayerInfo players = 3;
+  //牌局配置，由后台设置的json或其它格式
+  GameConfig config = 4;
+  //每个座位下的总投注
+  map<int32, int32> total_bet = 5;
+  //下注玩家的限红
+  int32 bet_high_mark = 6;
+  //没有下注闲家的限红
+  int32 not_bet_high_mark = 7;
+  //当前阶段剩余的时间（秒）
+  int32 stage_remain = 8;
+  //庄家
+  int64 banker = 9;
+  //结算信息
+  repeated SettleInfo settle_info = 10;
+  //玩家是否中途站起
+  bool is_mid_stand = 11;
+}
+
+message JoinBro {
+  PlayerInfo player = 1;
+}
+
+//玩家离开房间
+message LeaveReq {
+  //0表示离开房间
+  int32 status = 1;
+}
+
+message LeaveRsp {
+  int32 result = 1;
+}
+
+message LeaveBro {
+  repeated int64 uid = 1;
+  //0表示主动离开，如果是游戏中，玩家不会从牌桌移除）；
+  //1表示掉线；
+  //2表示已经从排桌移除（比如玩家离线两分钟或者离开后被清除）；
+  int32 status = 2;
+}
+
+//坐下
+message SitReq {
+  //如果是0表示站起来
+  int32 sit = 1;
+}
+message SitRsp {
+  //1已经坐下了，2金币不够，3座位有人了,4已经站起来了
+  int32 result = 1;
+  //1游戏中中途站起，用于显示再次坐下按钮
+  int32 status = 2;
+}
+message SitBro {
+  //多个玩家站起，只有在 sit为0会有多个玩家
+  repeated int64 uid = 1;
+  //如果是0表示站起来
+  int32 sit = 2;
+  //站起原因：0自己操作，1金币不满足坐下条件，2所有玩家都不符合当庄条件,3中途站起i回合开始时被动站起
+  int32 reason = 3;
+}
+
+//离桌留座
+message KeepSitReq {
+  //true 站起， false 坐下
+  bool is_stand = 1;
+}
+message KeepSitRsp {
+  int32 result = 1;
+}
+message KeepSitBro {
+  repeated int64 uid = 1;
+  //剩余时间(秒),-1表示取消
+  int32 time_remain = 2;
+}
+
+//准备
+message ReadyReq {
+  bool ready = 1;
+}
+
+message ReadyRsp {
+  int32 result = 1;
+}
+
+message ReadyBro {
+  int64 uid = 1;
+  bool ready = 2;
+}
+
+//下注
+message BetReq {
+  int32 sit = 2;
+  int32 bet = 3;
+}
+
+message BetRsp {
+  //1玩家不存在，2不是下注阶段
+  //3外围玩家不能下注，4闲家只能下注自己的位置
+  //5该座位没有闲家，6庄家不能下注，7下注限红
+  //8下注额不对，9金币不足，10不能给庄家下注
+  int32 result = 1;
+}
+
+message BetInfo {
+  // 下注的座位
+  int32 sit = 1;
+  //当前的下注额度
+  int32 bet = 5;
+  //闲家的下注数量
+  int32 xian_bet = 2;
+  //当前座位下注总数
+  int32 total_bet = 3;
+  //下注的玩家ID
+  int64 uid = 4;
+  //下注玩家的剩余金币
+  float gold = 6;
+}
+
+message BetBro {
+  repeated BetInfo list = 1;
+  //下注玩家限红
+  int32 bet_high_mark = 2;
+  //没有下注闲家的限红
+  int32 not_bet_high_mark = 3;
+}
+
+//下注
+message BetPrevReq {
+}
+
+message BetPrevRsp {
+  //1玩家不存在，2不是下注阶段
+  //3外围不能下注，4庄家不能下注
+  //5已经下注过了,6上局没有押注
+  int32 result = 1;
+}
+
+//抢庄，如果是抢庄模式客户端请求才有效
+message RobBankerReq {
+  int32 rob_rate = 1;
+}
+
+message RobBankerRsp {
+  //1玩家不存在，2不是抢庄阶段
+  //3不是抢庄模式
+  int32 result = 1;
+  int64 banker_uid = 2;
+  map<int64, int32> rob_rates = 3;
+}
+
+message RobBankerBro {
+    //庄家
+    int64 uid = 1;
+}
+
+//服务器通知客户端发牌
+message DealNot {
+  int64 uid = 1;
+  HandCards cards = 2;
+  bool final = 3; // true = 5 张
+  HandResult hand_result = 4;
+}
+
+//咪牌相关的协议暂时废弃
+//咪牌
+message PeekReq {
+  int32 sit = 1;
+}
+
+message PeekRsp {
+  //1玩家不存在，2不是看牌阶段
+  //3没有下注,4座位上没有玩家入座
+  int32 result = 1;
+  HandResult hand_result = 2;
+}
+
+message PeekBro {
+  //咪牌玩家
+  int64 uid = 1;
+  //咪牌的座位，如果-1,系统选择座位
+  int32 sit = 2;
+}
+
+//亮牌
+message ShowReq {
+}
+
+message ShowRsp {
+  //1玩家不存在，2不是看牌阶段
+  int32 result = 1;
+}
+
+message ShowBro {
+  int64 uid = 1;
+  HandResult hand_result = 2;
+}
+
+//结算广播
+message SettleInfo {
+  int64 uid = 1;
+  float win_gold = 2;
+  //如果 hand_result 为空或者未初始化，表示没有手牌（外围或者本局开始后才坐下）
+  HandResult hand_result = 3;
+  //true 手上筹码不足，没有获得全额赔付
+  bool actual_win = 4;
+  //手上剩余金币
+  float gold = 5;
+}
+
+message SettlementBro {
+  int64 banker_uid = 1;
+  repeated SettleInfo infos = 2;
+}
+
+//本局开始通知
+message NextRoundBro {
+  int32 round = 1;
+  //下一局庄家
+  int64 banker = 2;
+  //下注玩家限红
+  int32 bet_high_mark = 3;
+  //没有下注闲家的限红
+  int32 not_bet_high_mark = 4;
+}
+
+//服务器通知
+message RoundStatusBro {
+  //当前的状态
+  GameStage stage = 1;
+  //状态更新剩余时间
+  int32 countdown = 2;
+}
+
+message CardDispatchReq {
+  repeated DealNot user_card = 1;
+  string room_id = 2;
+}
+
+message CardDispatchRsp {
+	int32 result = 1;
+}
+
+message HeartBeatReq {
+
+}
+
+message HeartBeatRsp {
+  
+}
+
+message RoomInfo {
+  string room_id = 1;
+  GameConfig config = 2;
+}
+
+message GetLobbyRoomReq {
+  //俱乐部ID
+  string club_id = 1;
+  //json格式，玩家的登录信息，区分密码登录和tg登录
+  string logon_info = 2;
+}
+
+message GetLobbyRoomRsp {
+  int32 result = 1;
+  repeated RoomInfo room_list = 2;
+}
+
+message LobbyRoomInfoNot {
+  string room_id = 1;
+  //room_create,room_update,room_delete
+  string type = 2;
+  //房间相关信息
+  string data = 3;
+}`;
+
+    const HEADER_SIZE = 10;
+
+    const SEND_ACTIONS = [
+      { cmd: 1, name: "CREATE_ROOM_REQ", type: "CreateRoomReq" },
+      { cmd: 3, name: "DELETE_ROOM_REQ", type: "DeleteRoomReq" },
+      { cmd: 10, name: "JOIN_REQ", type: "JoinReq" },
+      { cmd: 15, name: "LEAVE_REQ", type: "LeaveReq" },
+      { cmd: 20, name: "SIT_REQ", type: "SitReq" },
+      { cmd: 27, name: "KEEP_SIT_REQ", type: "KeepSitReq" },
+      { cmd: 30, name: "READY_REQ", type: "ReadyReq" },
+      { cmd: 40, name: "BET_REQ", type: "BetReq" },
+      { cmd: 45, name: "BET_PREV_REQ", type: "BetPrevReq" },
+      { cmd: 50, name: "ROB_BANKER_REQ", type: "RobBankerReq" },
+      { cmd: 70, name: "PEEK_REQ", type: "PeekReq" },
+      { cmd: 80, name: "SHOW_REQ", type: "ShowReq" },
+      { cmd: 91, name: "CARD_DISPATCH_REQ", type: "CardDispatchReq" },
+      { cmd: 93, name: "HEARTBEAT_REQ", type: "HeartBeatReq" },
+      { cmd: 120, name: "GET_LOBBY_ROOM_REQ", type: "GetLobbyRoomReq" },
+    ];
+
+    const MOCK_ACTIONS = [
+      { cmd: 2, name: "CREATE_ROOM_RSP", type: "CreateRoomRsp" },
+      { cmd: 4, name: "DELETE_ROOM_RSP", type: "DeleteRoomRsp" },
+      { cmd: 5, name: "DELETE_ROOM_BRO", type: "DeleteRoomBro" },
+      { cmd: 11, name: "JOIN_RSP", type: "JoinRsp" },
+      { cmd: 12, name: "JOIN_BRO", type: "JoinBro" },
+      { cmd: 16, name: "LEAVE_RSP", type: "LeaveRsp" },
+      { cmd: 17, name: "LEAVE_BRO", type: "LeaveBro" },
+      { cmd: 21, name: "SIT_RSP", type: "SitRsp" },
+      { cmd: 22, name: "SIT_BRO", type: "SitBro" },
+      { cmd: 28, name: "KEEP_SIT_RSP", type: "KeepSitRsp" },
+      { cmd: 29, name: "KEEP_SIT_BRO", type: "KeepSitBro" },
+      { cmd: 31, name: "READY_RSP", type: "ReadyRsp" },
+      { cmd: 32, name: "READY_BRO", type: "ReadyBro" },
+      { cmd: 41, name: "BET_RSP", type: "BetRsp" },
+      { cmd: 42, name: "BET_BRO", type: "BetBro" },
+      { cmd: 46, name: "BET_PREV_RSP", type: "BetPrevRsp" },
+      { cmd: 51, name: "ROB_BANKER_RSP", type: "RobBankerRsp" },
+      { cmd: 52, name: "ROB_BANKER_BRO", type: "RobBankerBro" },
+      { cmd: 60, name: "DEAL_NOT", type: "DealNot" },
+      { cmd: 71, name: "PEEK_RSP", type: "PeekRsp" },
+      { cmd: 72, name: "PEEK_BRO", type: "PeekBro" },
+      { cmd: 81, name: "SHOW_RSP", type: "ShowRsp" },
+      { cmd: 82, name: "SHOW_BRO", type: "ShowBro" },
+      { cmd: 90, name: "SETTLEMENT_BRO", type: "SettlementBro" },
+      { cmd: 92, name: "CARD_DISPATCH_RSP", type: "CardDispatchRsp" },
+      { cmd: 94, name: "HEARTBEAT_RSP", type: "HeartBeatRsp" },
+      { cmd: 100, name: "NEXTROUND_BRO", type: "NextRoundBro" },
+      { cmd: 110, name: "ROUND_STATUS_BRO", type: "RoundStatusBro" },
+      { cmd: 121, name: "GET_LOBBY_ROOM_RSP", type: "GetLobbyRoomRsp" },
+      { cmd: 122, name: "LOBBY_ROOM_INFO_NOT", type: "LobbyRoomInfoNot" },
+    ];
+
+    const CMD_META = new Map();
+    for (const m of SEND_ACTIONS) CMD_META.set(m.cmd, { ...m, direction: "C2S" });
+    for (const m of MOCK_ACTIONS) CMD_META.set(m.cmd, { ...m, direction: "S2C" });
+
+    const logBox = document.getElementById("logBox");
+    const connStatus = document.getElementById("connStatus");
+    const sendBtnGrid = document.getElementById("sendBtnGrid");
+    const mockBtnGrid = document.getElementById("mockBtnGrid");
+
+    const wsUrlEl = document.getElementById("wsUrl");
+    const mainCmdEl = document.getElementById("mainCmd");
+    const roomIdEl = document.getElementById("roomId");
+    const uidEl = document.getElementById("uid");
+    const tokenEl = document.getElementById("token");
+    const goldEl = document.getElementById("gold");
+    const sitEl = document.getElementById("sit");
+    const betEl = document.getElementById("bet");
+    const clubIdEl = document.getElementById("clubId");
+    const nickEl = document.getElementById("nick");
+
+    let ws = null;
+    let root = null;
+
+    function nowText() {
+      const d = new Date();
+      return d.toLocaleTimeString("zh-CN", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0");
+    }
+
+    function escHtml(text) {
+      return String(text)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+
+    function logLine(level, text) {
+      const cls = level === "ok" ? "line-ok" : level === "warn" ? "line-warn" : level === "err" ? "line-err" : "line-info";
+      logBox.innerHTML += `<div class="${cls}">[${nowText()}] ${escHtml(text)}</div>`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function setConnStatus(open) {
+      connStatus.innerHTML = open
+        ? '连接状态：<span class="ok">已连接</span>'
+        : '连接状态：<span class="err">未连接</span>';
+    }
+
+    function getCtx() {
+      return {
+        main_cmd: Number(mainCmdEl.value) || 666,
+        room_id: roomIdEl.value.trim() || "room_demo_001",
+        uid: Number(uidEl.value) || 10001,
+        token: tokenEl.value.trim() || "token_demo",
+        gold: Number(goldEl.value) || 10000,
+        sit: Number(sitEl.value) || 1,
+        bet: Number(betEl.value) || 10,
+        club_id: clubIdEl.value.trim() || "club_demo_001",
+        nick: nickEl.value.trim() || "CarryTester",
+      };
+    }
+
+    function buildCard(suit, rank) {
+      return { suit, rank };
+    }
+
+    function buildHandCards() {
+      return {
+        cards: [
+          buildCard(1, 1),
+          buildCard(2, 11),
+          buildCard(3, 12),
+          buildCard(4, 13),
+          buildCard(1, 10),
+        ],
+      };
+    }
+
+    function buildGameConfig() {
+      return {
+        banker_mode: 3,
+        outer_bet: true,
+        is_corp: false,
+        corp_gold: 0,
+        corp_min: 0,
+        corp_max: 0,
+        enter_gold: 100,
+        banker_gold: 100,
+        can_retrieve: false,
+        can_mi_card: false,
+        max_turn_round: 5,
+        low_bet: 10,
+        low_mark_sit: 100,
+        low_mark_stand: 50,
+        min_player: 2,
+        max_player: 10,
+        bets: [10, 20, 50, 100],
+        max_sit: 4,
+        room_last: 1,
+      };
+    }
+
+    function buildPlayerInfo(ctx) {
+      return {
+        bet: ctx.bet,
+        gold: ctx.gold,
+        sit: ctx.sit,
+        nickname: ctx.nick,
+        headurl: "https://example.com/avatar.png",
+        sit_bet: { [ctx.sit]: ctx.bet },
+        cards: buildHandCards().cards,
+        is_online: true,
+        uid: ctx.uid,
+        hand_result: {
+          type: 10,
+          multiplier: 5,
+          sorted_card: buildHandCards(),
+        },
+        keep_sit_remain: -1,
+      };
+    }
+
+    function samplePayload(typeName, ctx) {
+      switch (typeName) {
+        case "CreateRoomReq":
+          return { room_id: ctx.room_id, config: buildGameConfig() };
+        case "CreateRoomRsp":
+          return { result: 0, room_id: ctx.room_id };
+        case "DeleteRoomReq":
+          return { room_id: ctx.room_id, del_type: 0 };
+        case "DeleteRoomRsp":
+          return { result: 0 };
+        case "DeleteRoomBro":
+          return { room_id: ctx.room_id };
+        case "JoinReq":
+          return {
+            room_id: ctx.room_id,
+            uid: ctx.uid,
+            token: ctx.token,
+            gold: ctx.gold,
+            head_id: 1,
+            nick_name: ctx.nick,
+          };
+        case "JoinRsp":
+          return {
+            result: 0,
+            stage: 1,
+            players: [buildPlayerInfo(ctx)],
+            config: buildGameConfig(),
+            total_bet: { [ctx.sit]: ctx.bet },
+            bet_high_mark: 1000,
+            not_bet_high_mark: 500,
+            stage_remain: 8,
+            banker: ctx.uid,
+            settle_info: [],
+            is_mid_stand: false,
+          };
+        case "JoinBro":
+          return { player: buildPlayerInfo(ctx) };
+        case "LeaveReq":
+          return { status: 0 };
+        case "LeaveRsp":
+          return { result: 0 };
+        case "LeaveBro":
+          return { uid: [ctx.uid], status: 0 };
+        case "SitReq":
+          return { sit: ctx.sit };
+        case "SitRsp":
+          return { result: 0, status: 0 };
+        case "SitBro":
+          return { uid: [ctx.uid], sit: ctx.sit, reason: 0 };
+        case "KeepSitReq":
+          return { is_stand: true };
+        case "KeepSitRsp":
+          return { result: 0 };
+        case "KeepSitBro":
+          return { uid: [ctx.uid], time_remain: 120 };
+        case "ReadyReq":
+          return { ready: true };
+        case "ReadyRsp":
+          return { result: 0 };
+        case "ReadyBro":
+          return { uid: ctx.uid, ready: true };
+        case "BetReq":
+          return { sit: ctx.sit, bet: ctx.bet };
+        case "BetRsp":
+          return { result: 0 };
+        case "BetInfo":
+          return {
+            sit: ctx.sit,
+            bet: ctx.bet,
+            xian_bet: ctx.bet,
+            total_bet: ctx.bet,
+            uid: ctx.uid,
+            gold: ctx.gold,
+          };
+        case "BetBro":
+          return {
+            list: [samplePayload("BetInfo", ctx)],
+            bet_high_mark: 1000,
+            not_bet_high_mark: 500,
+          };
+        case "BetPrevReq":
+          return {};
+        case "BetPrevRsp":
+          return { result: 0 };
+        case "RobBankerReq":
+          return { rob_rate: 1 };
+        case "RobBankerRsp":
+          return { result: 0, banker_uid: ctx.uid, rob_rates: { [ctx.uid]: 1 } };
+        case "RobBankerBro":
+          return { uid: ctx.uid };
+        case "DealNot":
+          return {
+            uid: ctx.uid,
+            cards: buildHandCards(),
+            final: true,
+            hand_result: {
+              type: 10,
+              multiplier: 5,
+              sorted_card: buildHandCards(),
+            },
+          };
+        case "PeekReq":
+          return { sit: ctx.sit };
+        case "PeekRsp":
+          return {
+            result: 0,
+            hand_result: {
+              type: 10,
+              multiplier: 5,
+              sorted_card: buildHandCards(),
+            },
+          };
+        case "PeekBro":
+          return { uid: ctx.uid, sit: ctx.sit };
+        case "ShowReq":
+          return {};
+        case "ShowRsp":
+          return { result: 0 };
+        case "ShowBro":
+          return {
+            uid: ctx.uid,
+            hand_result: {
+              type: 10,
+              multiplier: 5,
+              sorted_card: buildHandCards(),
+            },
+          };
+        case "SettleInfo":
+          return {
+            uid: ctx.uid,
+            win_gold: 10,
+            hand_result: {
+              type: 10,
+              multiplier: 5,
+              sorted_card: buildHandCards(),
+            },
+            actual_win: true,
+            gold: ctx.gold + 10,
+          };
+        case "SettlementBro":
+          return { banker_uid: ctx.uid, infos: [samplePayload("SettleInfo", ctx)] };
+        case "NextRoundBro":
+          return {
+            round: 1,
+            banker: ctx.uid,
+            bet_high_mark: 1000,
+            not_bet_high_mark: 500,
+          };
+        case "RoundStatusBro":
+          return { stage: 2, countdown: 10 };
+        case "CardDispatchReq":
+          return {
+            user_card: [
+              {
+                uid: ctx.uid,
+                cards: buildHandCards(),
+                final: true,
+                hand_result: {
+                  type: 10,
+                  multiplier: 5,
+                  sorted_card: buildHandCards(),
+                },
+              },
+            ],
+            room_id: ctx.room_id,
+          };
+        case "CardDispatchRsp":
+          return { result: 0 };
+        case "HeartBeatReq":
+          return {};
+        case "HeartBeatRsp":
+          return {};
+        case "GetLobbyRoomReq":
+          return { club_id: ctx.club_id, logon_info: "{}" };
+        case "RoomInfo":
+          return { room_id: ctx.room_id, config: buildGameConfig() };
+        case "GetLobbyRoomRsp":
+          return { result: 0, room_list: [samplePayload("RoomInfo", ctx)] };
+        case "LobbyRoomInfoNot":
+          return {
+            room_id: ctx.room_id,
+            type: "room_update",
+            data: JSON.stringify({ room_id: ctx.room_id, status: "open" }),
+          };
+        default:
+          return {};
+      }
+    }
+
+    function getType(typeName) {
+      if (!root) {
+        throw new Error("proto root 未初始化");
+      }
+      return root.lookupType("proto." + typeName);
+    }
+
+    function packPacket(mainCmd, subCmd, bodyBytes) {
+      const bodyLen = bodyBytes.length;
+      const packetLen = HEADER_SIZE + bodyLen;
+      const buf = new ArrayBuffer(packetLen);
+      const view = new DataView(buf);
+      view.setUint8(0, 1);
+      view.setUint8(1, 1);
+      view.setUint16(2, packetLen, true);
+      view.setUint16(4, mainCmd, true);
+      view.setUint16(6, subCmd, true);
+      view.setUint16(8, bodyLen, true);
+      new Uint8Array(buf).set(bodyBytes, HEADER_SIZE);
+      return buf;
+    }
+
+    function parsePacket(arrayBuffer) {
+      const u8 = new Uint8Array(arrayBuffer);
+      if (u8.length < HEADER_SIZE) {
+        throw new Error("数据不足10字节头");
+      }
+
+      const view = new DataView(arrayBuffer);
+      const packetLen = view.getUint16(2, true);
+      const mainCmd = view.getUint16(4, true);
+      const subCmd = view.getUint16(6, true);
+      const bodyLen = view.getUint16(8, true);
+
+      if (packetLen !== u8.length) {
+        throw new Error("packet_size与实际长度不一致");
+      }
+
+      if (HEADER_SIZE + bodyLen > u8.length) {
+        throw new Error("body_len越界");
+      }
+
+      const body = u8.slice(HEADER_SIZE, HEADER_SIZE + bodyLen);
+      return { packetLen, mainCmd, subCmd, bodyLen, body };
+    }
+
+    function bytesToHex(bytes, max = 64) {
+      const arr = [];
+      const n = Math.min(bytes.length, max);
+      for (let i = 0; i < n; i++) {
+        arr.push(bytes[i].toString(16).padStart(2, "0"));
+      }
+      if (bytes.length > max) {
+        arr.push("...");
+      }
+      return arr.join(" ");
+    }
+
+    function connectWs() {
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        logLine("warn", "WebSocket 已连接或正在连接");
+        return;
+      }
+
+      const url = wsUrlEl.value.trim();
+      ws = new WebSocket(url);
+      ws.binaryType = "arraybuffer";
+
+      ws.onopen = () => {
+        setConnStatus(true);
+        logLine("ok", `WS连接成功: ${url}`);
+      };
+
+      ws.onclose = (ev) => {
+        setConnStatus(false);
+        logLine("warn", `WS已断开: code=${ev.code}, reason=${ev.reason || ""}`);
+      };
+
+      ws.onerror = () => {
+        logLine("err", "WS发生错误，请检查地址/服务端状态");
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          if (!(ev.data instanceof ArrayBuffer)) {
+            logLine("warn", "收到非二进制消息");
+            return;
+          }
+          const packet = parsePacket(ev.data);
+          logLine("info", `RECV head main=${packet.mainCmd} sub=${packet.subCmd} bodyLen=${packet.bodyLen}`);
+
+          const meta = CMD_META.get(packet.subCmd);
+          if (!meta) {
+            logLine("warn", `RECV 未映射协议 sub=${packet.subCmd}, body(hex)=${bytesToHex(packet.body)}`);
+            return;
+          }
+
+          const type = getType(meta.type);
+          const decoded = type.decode(packet.body);
+          logLine("ok", `RECV ${meta.name}(${meta.type}) => ${JSON.stringify(type.toObject(decoded, { longs: String }))}`);
+        } catch (e) {
+          logLine("err", `RECV解析失败: ${e.message}`);
+        }
+      };
+    }
+
+    function disconnectWs() {
+      if (!ws) {
+        logLine("warn", "当前没有活动连接");
+        return;
+      }
+      ws.close();
+    }
+
+    function sendByMeta(meta) {
+      try {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          logLine("err", `发送失败 ${meta.name}: WS未连接`);
+          return;
+        }
+
+        const ctx = getCtx();
+        const type = getType(meta.type);
+        const payload = samplePayload(meta.type, ctx);
+        const verifyErr = type.verify(payload);
+        if (verifyErr) {
+          logLine("err", `${meta.name} verify失败: ${verifyErr}`);
+          return;
+        }
+
+        const body = type.encode(type.create(payload)).finish();
+        const packet = packPacket(ctx.main_cmd, meta.cmd, body);
+        ws.send(packet);
+
+        logLine("ok", `SEND ${meta.name}(${meta.type}) main=${ctx.main_cmd} sub=${meta.cmd} payload=${JSON.stringify(payload)}`);
+      } catch (e) {
+        logLine("err", `SEND ${meta.name} 异常: ${e.message}`);
+      }
+    }
+
+    function mockByMeta(meta) {
+      try {
+        const ctx = getCtx();
+        const type = getType(meta.type);
+        const payload = samplePayload(meta.type, ctx);
+        const verifyErr = type.verify(payload);
+        if (verifyErr) {
+          logLine("err", `MOCK ${meta.name} verify失败: ${verifyErr}`);
+          return;
+        }
+
+        const body = type.encode(type.create(payload)).finish();
+        const decoded = type.decode(body);
+        logLine("ok", `MOCK ${meta.name}(${meta.type}) 编解码OK => ${JSON.stringify(type.toObject(decoded, { longs: String }))}`);
+      } catch (e) {
+        logLine("err", `MOCK ${meta.name} 异常: ${e.message}`);
+      }
+    }
+
+    function renderButtons() {
+      for (const meta of SEND_ACTIONS) {
+        const btn = document.createElement("button");
+        btn.className = "btn-main";
+        btn.textContent = `${meta.name} (${meta.cmd})`;
+        btn.onclick = () => sendByMeta(meta);
+        sendBtnGrid.appendChild(btn);
+      }
+
+      for (const meta of MOCK_ACTIONS) {
+        const btn = document.createElement("button");
+        btn.className = "btn-mock";
+        btn.textContent = `${meta.name} (${meta.cmd})`;
+        btn.onclick = () => mockByMeta(meta);
+        mockBtnGrid.appendChild(btn);
+      }
+    }
+
+    function initProto() {
+      try {
+        const parsed = protobuf.parse(PROTO_TEXT, { keepCase: true });
+        root = parsed.root;
+        logLine("ok", "niuniu.proto 已加载，按钮已就绪");
+      } catch (e) {
+        logLine("err", `proto 加载失败: ${e.message}`);
+      }
+    }
+
+    document.getElementById("btnConnect").onclick = connectWs;
+    document.getElementById("btnDisconnect").onclick = disconnectWs;
+    document.getElementById("btnHeartbeat").onclick = () => {
+      const meta = SEND_ACTIONS.find((it) => it.cmd === 93);
+      if (meta) sendByMeta(meta);
+    };
+    document.getElementById("btnClearLog").onclick = () => {
+      logBox.innerHTML = "";
+    };
+
+    renderButtons();
+    initProto();
+    setConnStatus(false);
+  </script>
+</body>
+</html>

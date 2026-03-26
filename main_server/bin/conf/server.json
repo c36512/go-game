@@ -16,7 +16,7 @@
 	    "Port": 3306,
 	    "Username": "root",
 	    "Password": "123123",
-	    "Database": "DJH_AccountsDB"
+	    "Database": "djh_accountsdb"
 	},
 
 	"Redis":

@@ -1,21 +1,29 @@
 package niuniu
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"math/big"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/liangdas/mqant/log"
+	"github.com/liangdas/mqantserver/gateway/common"
 	"github.com/liangdas/mqantserver/gateway/network"
+	roomim "github.com/liangdas/mqantserver/gateway/niuniu/room/im"
 	"github.com/liangdas/mqantserver/internal/logger"
 	"github.com/liangdas/mqantserver/internal/model"
 	"github.com/liangdas/mqantserver/protocol/pb"
 	"github.com/liangdas/mqantserver/utils"
+	"github.com/spf13/viper"
 )
 
 const MAX_SIT = 4
+
+const NIUNIU_GAMEID = 102
 
 const (
 	ROOM_STATUS_STOP    int32 = 1
@@ -29,37 +37,49 @@ var stageDuration = map[pb.GameStage]int32{
 	pb.GameStage_STAGE_NEXT_ROUND: 4,
 	pb.GameStage_STAGE_BET:        10,
 	pb.GameStage_STAGE_DEAL:       5,
-	pb.GameStage_STAGE_ROB_BANKER: 10,
-	pb.GameStage_STAGE_DEAL_2:     10,
-	pb.GameStage_STAGE_PEEK:       15,
-	pb.GameStage_STAGE_SETTLEMENT: 5,
+	//pb.GameStage_STAGE_ROB_BANKER: 10,
+	//pb.GameStage_STAGE_DEAL_2:     10,
+	pb.GameStage_STAGE_PEEK:        5,
+	pb.GameStage_STAGE_SETTLEMENT:  5,
+	pb.GameStage_STAGE_TURN_BANKER: 5,
+}
+
+type RetrieveInfo struct {
+	Uid int64
+	Num int32
 }
 
 type NiuNiuRoom struct {
 	BaseRoom
-	player         map[int64]*Player
-	sitPlayer      map[int64]*Player
-	roomId         string
-	config         *pb.GameConfig
-	stage          pb.GameStage
-	totalBet       map[int32]int32 //每个座位的总投注
-	banker         int64           //庄家
-	cards          []Card
-	cardPos        int
-	round          int32
-	bankerRound    int32 //当前玩家坐庄了多少局
-	betHighMark    int32 //下注过的玩家限红
-	notBetHighMark int32 //没下注过的玩家限红
-	enterPlayer    map[int64]struct{}
-	StageBegin     time.Time //当前阶段开始的时间
-	NetMsgHandler  map[uint32]*handlerInfo
-	createTime     time.Time
-	roundStartTime time.Time
-	bankerSit      int32 // 庄家的座位号
-	dispatchCard   *pb.CardDispatchReq
-	sitBet         map[int32][]int64
-	settleInfo     []*pb.SettleInfo
-	midStand       []int64
+	player           map[int64]*Player
+	sitPlayer        map[int64]*Player
+	config           *pb.GameConfig
+	stage            pb.GameStage
+	totalBet         map[int32]int32 //每个座位的总投注
+	banker           int64           //庄家
+	cards            []Card
+	cardPos          int
+	round            int32
+	bankerRound      int32 //当前玩家坐庄了多少局
+	betHighMark      int32 //下注过的玩家限红
+	notBetHighMark   int32 //没下注过的玩家限红
+	enterPlayer      []*model.BasePlayer
+	StageBegin       time.Time //当前阶段开始的时间
+	NetMsgHandler    map[uint32]*handlerInfo
+	createTime       time.Time
+	roundStartTime   time.Time
+	bankerSit        int32 // 庄家的座位号
+	dispatchCard     *pb.CardDispatchReq
+	sitBet           map[int32][]int64
+	voiceMute        map[int64]map[int64]struct{}
+	settleInfo       []*pb.SettleInfo
+	midStand         []int64         //中途站起的玩家
+	keepSit          []int64         //离桌留座的玩家
+	retrieveList     []*RetrieveInfo //撤码的玩家
+	clubID           int32
+	refuseBankerList []int64            //记录所有拒绝当庄的玩家
+	needCleanup      bool               //是否需要清理上一局数据
+	Expressions      []*model.ChatModel //表情消耗的金币
 }
 
 func NewNiuNiuRoom(roomId string) *NiuNiuRoom {
@@ -72,25 +92,57 @@ func NewNiuNiuRoom(roomId string) *NiuNiuRoom {
 			NetPktChan:  make(chan *network.SessionPacket, 256),
 			OfflineChan: make(chan int64, 16),
 			DelayCalls:  make([]*DelayCallInfo, 0),
+			roomId:      roomId,
+			name:        roomId,
 		},
 		player:        map[int64]*Player{},
 		sitPlayer:     map[int64]*Player{},
-		roomId:        roomId,
 		round:         0,
 		stage:         pb.GameStage_STAGE_WAIT_READY,
-		enterPlayer:   make(map[int64]struct{}),
+		enterPlayer:   make([]*model.BasePlayer, 0),
 		NetMsgHandler: make(map[uint32]*handlerInfo),
 		StageBegin:    time.Now(),
 		totalBet:      make(map[int32]int32),
 		sitBet:        make(map[int32][]int64),
+		voiceMute:     make(map[int64]map[int64]struct{}),
 		midStand:      make([]int64, 0),
+		keepSit:       make([]int64, 0),
 		createTime:    time.Now(),
+		clubID:        17,
+		retrieveList:  make([]*RetrieveInfo, 0),
 	}
 	room.cards = make([]Card, 0, 52)
 	room.initCards()
 	room.RegistNetMsg()
-
 	return room
+}
+
+func (r *NiuNiuRoom) getFreeSit() int32 {
+	var sit int32 = 1
+	for ; sit <= r.getMaxSit(); sit++ {
+		p := r.getSitPlayer(sit)
+		if p == nil {
+			return sit
+		}
+	}
+
+	return -1
+}
+
+func (r *NiuNiuRoom) findEnterPlayer(uid int64) *model.BasePlayer {
+	index, found := slices.BinarySearchFunc(
+		r.enterPlayer,
+		int32(uid),
+		func(p *model.BasePlayer, uid int32) int {
+			return int(p.Uid - uid)
+		},
+	)
+
+	if found {
+		return r.enterPlayer[index]
+	}
+
+	return nil
 }
 
 func (r *NiuNiuRoom) getMaxSit() int32 {
@@ -115,6 +167,10 @@ func (r *NiuNiuRoom) delPlayer(uid int64) {
 	delete(r.player, uid)
 	delete(r.sitPlayer, uid)
 	delete(r.session, uid)
+
+	network.PutJob(func() {
+		r.DeleteUserGame(int32(uid))
+	})
 }
 
 func (r *NiuNiuRoom) onOffline(uid int64) {
@@ -131,7 +187,7 @@ func (r *NiuNiuRoom) onOffline(uid int64) {
 		Uid:    []int64{uid},
 		Status: 1,
 	}
-	r.sendMsgToAll("NiuNiu/OnLeaveBro", pb.MsgID_LEAVE_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_LEAVE_BRO, bro)
 }
 
 // 如果庄家赢，返回true
@@ -198,6 +254,11 @@ func (r *NiuNiuRoom) getSitNum() (num int32) {
 	}
 
 	return
+}
+
+// 获取被占用的座位，包括离桌留座的
+func (r *NiuNiuRoom) getUseSit() int {
+	return len(r.sitPlayer)
 }
 
 // 返回下注总额以及没有下注的闲家数
@@ -274,18 +335,24 @@ func (r *NiuNiuRoom) changeBanker(banker int64, sit int32) {
 	r.bankerSit = sit
 }
 
-func (r *NiuNiuRoom) chooseBanker() {
+// 返回是否已经换庄
+func (r *NiuNiuRoom) chooseBanker() bool {
 	if r.config.BankerMode != pb.GameMode_MODE_TURN_BANKER {
-		return
+		return false
 	}
 
 	if r.banker == 0 {
 		r.chooseFirstBanker()
-		return
+		return true
 	}
 
 	needChange := false
 	for {
+		if utils.Contains(r.refuseBankerList, r.banker) {
+			needChange = true
+			break
+		}
+
 		banker := r.getPlayer(r.banker)
 		if banker == nil || banker.isKeepSit() || !banker.isSit() {
 			needChange = true
@@ -306,19 +373,32 @@ func (r *NiuNiuRoom) chooseBanker() {
 	}
 
 	if !needChange {
-		return
+		return false
 	}
 
 	r.banker = 0
 	for sit := 0; sit < int(r.getMaxSit()); sit++ {
 		p := r.getSitPlayer((r.bankerSit+int32(sit))%r.getMaxSit() + 1)
-		if p == nil || p.isKeepSit() || p.Gold < float32(r.config.BankerGold) {
+		if p == nil {
 			continue
 		}
 
+		if utils.Contains(r.refuseBankerList, p.Uid) {
+			continue
+		}
+
+		if p.isKeepSit() || p.Gold < float32(r.config.BankerGold) {
+			continue
+		}
+
+		if utils.Contains(r.refuseBankerList, r.banker) {
+			continue
+		}
 		r.changeBanker(p.Uid, p.Sit)
 		break
 	}
+
+	return true
 }
 
 func (r *NiuNiuRoom) playerSit(p *Player, sit int32) {
@@ -328,13 +408,20 @@ func (r *NiuNiuRoom) playerSit(p *Player, sit int32) {
 	} else {
 		r.sitPlayer[p.Uid] = p
 	}
+
+	//logger.Errorf("roomId=%v,useSit=%v", r.roomId, r.getUseSit())
+	r.UpdateRoomInRedis(map[string]interface{}{
+		"useSit": r.getUseSit(),
+	})
 }
 
-// 没有庄家会进入这个阶段
+// 没有庄家会重新进入这个阶段
 func (r *NiuNiuRoom) onWait(allStandup bool) {
 	if r.stage == pb.GameStage_STAGE_WAIT_READY {
 		return
 	}
+	r.refuseBankerList = []int64{}
+	r.banker = 0
 	if allStandup {
 		standups := make([]int64, 0, r.getMaxSit())
 		for _, p := range r.sitPlayer {
@@ -350,7 +437,10 @@ func (r *NiuNiuRoom) onWait(allStandup bool) {
 				Sit:    0,
 				Reason: 2,
 			}
-			r.sendMsgToAll("NiuNiu/SitBro", pb.MsgID_SIT_BRO, sitBro)
+			r.sendMsgToAll(pb.MsgID_SIT_BRO, sitBro)
+			r.UpdateRoomInRedis(map[string]interface{}{
+				"useSit": len(r.sitPlayer),
+			})
 		}
 	}
 
@@ -371,10 +461,33 @@ func (r *NiuNiuRoom) dismiss() {
 	r.updateDbStatus(ROOM_STATUS_DISMISS)
 }
 
-// 下一局开始，清理本局数据
-func (r *NiuNiuRoom) onNextRound() {
+func (r *NiuNiuRoom) onPlayerKeepSit(p *Player) {
+	tag := p.getKeepSitTag()
+	p.KeepSitStart = time.Now()
+	r.AddDelayCall(tag, time.Duration(viper.GetInt32("game.keep_sit_time"))*time.Second, func() {
+		p := r.getPlayer(p.Uid)
+		if p == nil {
+			return
+		}
+
+		p.KeepSitStart = time.Time{}
+		r.playerSit(p, 0)
+		sitBro := &pb.SitBro{
+			Uid: []int64{p.Uid},
+			Sit: p.Sit,
+		}
+		r.sendMsgToAll(pb.MsgID_SIT_BRO, sitBro)
+	})
+}
+
+// 清理上一局状态
+func (r *NiuNiuRoom) onClearPrevRound() {
+	if !r.needCleanup {
+		return
+	}
+
 	now := time.Now()
-	if now.After(r.createTime.Add(time.Duration(r.config.RoomLast) * time.Hour)) {
+	if now.After(r.createTime.Add(time.Duration(r.config.RoomLast) * time.Minute)) {
 		r.dismiss()
 		return
 	}
@@ -390,6 +503,7 @@ func (r *NiuNiuRoom) onNextRound() {
 		v.TotalBet = 0
 		v.IsPlay = false
 		v.IsXian = false
+		v.RoundBuyIn = 0
 		if v.Gold < float32(r.config.LowMarkSit) {
 			r.playerSit(v, 0)
 			standups = append(standups, v.Uid)
@@ -412,7 +526,7 @@ func (r *NiuNiuRoom) onNextRound() {
 			Sit:    0,
 			Reason: 1,
 		}
-		r.sendMsgToAll("NiuNiu/SitBro", pb.MsgID_SIT_BRO, sitBro)
+		r.sendMsgToAll(pb.MsgID_SIT_BRO, sitBro)
 	}
 
 	if len(r.midStand) > 0 {
@@ -421,7 +535,7 @@ func (r *NiuNiuRoom) onNextRound() {
 			Sit:    0,
 			Reason: 3,
 		}
-		r.sendMsgToAll("NiuNiu/SitBro", pb.MsgID_SIT_BRO, sitBro)
+		r.sendMsgToAll(pb.MsgID_SIT_BRO, sitBro)
 		r.midStand = []int64{}
 	}
 
@@ -434,23 +548,114 @@ func (r *NiuNiuRoom) onNextRound() {
 		leaveBro.Uid = append(leaveBro.Uid, v)
 	}
 	if len(leaves) > 0 {
-		r.sendMsgToAll("", pb.MsgID_LEAVE_BRO, leaveBro)
+		r.sendMsgToAll(pb.MsgID_LEAVE_BRO, leaveBro)
 	}
 
-	r.chooseBanker()
+	if len(r.keepSit) > 0 {
+		bro := &pb.KeepSitBro{
+			Uid:        r.keepSit,
+			TimeRemain: viper.GetInt32("game.keep_sit_time"),
+		}
+		for _, uid := range r.keepSit {
+			p := r.getPlayer(uid)
+			if p == nil || !p.isSit() {
+				continue
+			}
+			r.onPlayerKeepSit(p)
+		}
+		r.sendMsgToAll(pb.MsgID_KEEP_SIT_BRO, bro)
+		r.keepSit = []int64{}
+	}
 
+	bro := &pb.RetrieveBro{}
+	not := &pb.RetrieveFailNot{
+		Status: 1,
+	}
+	for _, p := range r.sitPlayer {
+		if !p.AutoRetrieve {
+			continue
+		}
+
+		if p.Gold < float32(r.config.RetrieveGold) {
+			r.sendMsgTo(p.Uid, pb.MsgID_RETRIEVE_NOT, not)
+			continue
+		}
+
+		r.retrieveList = append(r.retrieveList, &RetrieveInfo{
+			Uid: p.Uid,
+			Num: int32(p.Gold) - r.config.RetrieveGold,
+		})
+	}
+	if len(r.retrieveList) > 0 {
+		not.Status = 2
+		for _, v := range r.retrieveList {
+			p := r.getPlayer(v.Uid)
+			if p == nil || !p.isSit() {
+				continue
+			}
+			if p.Gold < float32(r.config.RetrieveGold)+float32(v.Num) {
+				r.sendMsgTo(p.Uid, pb.MsgID_RETRIEVE_NOT, not)
+				continue
+			}
+
+			p.retrive(v.Num)
+			bro.List = append(bro.List, &pb.RetrieveInfo{
+				Uid:       p.Uid,
+				StashGold: p.StashGold,
+			})
+		}
+	}
+	r.retrieveList = []*RetrieveInfo{}
+
+	r.needCleanup = false
+}
+
+// 开始轮庄阶段
+func (r *NiuNiuRoom) onTurnBanker() {
+	r.StopTimer()
+	r.onClearPrevRound()
+
+	if r.getSitNum() < r.config.MinPlayer {
+		r.onWait(false)
+		return
+	}
+
+	isChange := r.chooseBanker()
 	if r.banker == 0 {
 		logger.Infof("Banker Invalid:RoomID=%v", r.roomId)
 		r.onWait(true)
 		return
 	}
 
-	if r.getSitNum() < r.config.MinPlayer {
-		logger.Infof("PlayerNum Invalid:RoomID=%v", r.roomId)
-		r.onWait(false)
+	if !isChange {
+		r.onNextRound()
 		return
 	}
 
+	bro := &pb.TurnBankerChooseBro{
+		Uid: r.banker,
+	}
+	r.sendMsgToAll(pb.MsgID_TURN_BANKER_CHOOSE_BRO, bro)
+
+	d := r.updateRoomStage(pb.GameStage_STAGE_TURN_BANKER)
+	r.StartTimer(d, func() {
+		if r.getSitNum() < r.config.MinPlayer {
+			r.onWait(false)
+			return
+		}
+
+		bro := &pb.TurnBankerBro{
+			Uid:     r.banker,
+			Confirm: true,
+		}
+		r.sendMsgToAll(pb.MsgID_TURN_BANKER_BRO, bro)
+		r.onNextRound()
+	})
+}
+
+// 下一局开始，清理本局数据
+func (r *NiuNiuRoom) onNextRound() {
+	r.refuseBankerList = []int64{}
 	r.shuffleCards()
 	r.round++
 	r.bankerRound++
@@ -463,16 +668,17 @@ func (r *NiuNiuRoom) onNextRound() {
 		NotBetHighMark: r.notBetHighMark,
 	}
 
-	r.sendMsgToAll("NiuNiu/NextRoundBro", pb.MsgID_NEXTROUND_BRO, msg)
+	r.sendMsgToAll(pb.MsgID_NEXTROUND_BRO, msg)
 	d := r.updateRoomStage(pb.GameStage_STAGE_NEXT_ROUND)
 	r.updateDbStatus(ROOM_STATUS_RUN)
 	r.StartTimer(d, r.onBet)
+	r.needCleanup = true
 }
 
 // 进入下注阶段
 func (r *NiuNiuRoom) onBet() {
 	for _, p := range r.player {
-		if p.isKeepSit() {
+		if p.isKeepSit() || p.isBuyIn() {
 			continue
 		}
 
@@ -496,7 +702,7 @@ func (r *NiuNiuRoom) updateRoomStage(stage pb.GameStage) time.Duration {
 
 	logger.Infof("RoomID:%v, Stage=%v", r.roomId, r.stage)
 	r.StageBegin = time.Now()
-	r.sendMsgToAll("NiuNiu/RoundStatusBro", pb.MsgID_ROUND_STATUS_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_ROUND_STATUS_BRO, bro)
 	return time.Second * time.Duration(d)
 }
 
@@ -509,32 +715,39 @@ func (r *NiuNiuRoom) updateWaitReadyStatus() {
 	if r.getSitNum() < r.config.MinPlayer {
 		return
 	}
-	r.chooseBanker()
-	if r.banker == 0 {
-		return
-	}
-	r.onNextRound()
+
+	r.onTurnBanker()
 }
 
 // 发牌并且广播给玩家
 func (r *NiuNiuRoom) handCard(num int) {
-	for k, p := range r.sitPlayer {
-		if !p.IsXian {
-			continue
-		}
+	//可验证发牌
+	playerCards := make(map[int32]*pb.HandCards)
+	maxSit := int(r.getMaxSit())
+	for i := 1; i <= num; i++ {
+		for sit := 0; sit < maxSit; sit++ {
+			p := r.getSitPlayer(int32(sit%maxSit + 1))
+			if p == nil || !p.IsPlay {
+				continue
+			}
 
-		var cardDispatch *pb.DealNot
-		if r.dispatchCard != nil {
-			for _, v := range r.dispatchCard.UserCard {
-				if v.Uid == p.Uid {
-					cardDispatch = v
-					break
+			var cardDispatch *pb.DealNot
+			if r.dispatchCard != nil {
+				for _, v := range r.dispatchCard.UserCard {
+					if v.Uid == p.Uid {
+						cardDispatch = v
+						break
+					}
 				}
 			}
-		}
 
-		cards := &pb.HandCards{}
-		for i := 0; i < num; i++ {
+			var cards *pb.HandCards
+			var ok bool
+			if cards, ok = playerCards[p.Sit]; !ok {
+				cards = &pb.HandCards{}
+				playerCards[p.Sit] = cards
+			}
+
 			if cardDispatch != nil && len(p.Cards) < len(cardDispatch.Cards.Cards) {
 				tmp := cardDispatch.Cards.Cards[len(p.Cards)]
 				p.Cards = append(p.Cards, Card{
@@ -551,7 +764,10 @@ func (r *NiuNiuRoom) handCard(num int) {
 				r.cardPos++
 			}
 		}
+	}
 
+	for k, cards := range playerCards {
+		p := r.getSitPlayer(k)
 		not := &pb.DealNot{
 			Uid:   p.Uid,
 			Final: len(p.Cards) == 5,
@@ -570,20 +786,18 @@ func (r *NiuNiuRoom) handCard(num int) {
 		}
 
 		for _, vv := range r.sitBet[p.Sit] {
-			r.sendMsgTo(vv, "NiuNiu/DealNot", pb.MsgID_DEAL_NOT, not)
+			r.sendMsgTo(vv, pb.MsgID_DEAL_NOT, not)
 		}
 
 		if p.Uid == r.banker {
-			r.sendMsgTo(k, "NiuNiu/DealNot", pb.MsgID_DEAL_NOT, not)
+			r.sendMsgTo(p.Uid, pb.MsgID_DEAL_NOT, not)
 		}
 	}
 }
 
 func (r *NiuNiuRoom) StartTimer(d time.Duration, f func()) {
 	r.StopTimer()
-	r.AddDelayCall("RoomTimer", d, func() {
-		r.PutFunc(f)
-	})
+	r.AddDelayCall("RoomTimer", d, f)
 }
 
 func (r *NiuNiuRoom) StopTimer() {
@@ -623,6 +837,7 @@ func (r *NiuNiuRoom) autoBet() {
 			TotalBet: r.totalBet[p.Sit],
 			Uid:      p.Uid,
 			Gold:     p.Gold - float32(p.TotalBet),
+			SitBet:   p.getSitBet(p.Sit),
 		})
 	}
 
@@ -637,7 +852,7 @@ func (r *NiuNiuRoom) autoBet() {
 		BetHighMark:    r.betHighMark,
 		NotBetHighMark: r.notBetHighMark,
 	}
-	r.sendMsgToAll("NiuNiu/BetBro", pb.MsgID_BET_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_BET_BRO, bro)
 }
 
 func (r *NiuNiuRoom) onHandCard() {
@@ -669,38 +884,13 @@ func (r *NiuNiuRoom) onPeekCard() {
 	r.StartTimer(d, r.onSettle)
 }
 
-// 获取所有位置下注的玩家
-func (r *NiuNiuRoom) getBetSitPlayer() map[int32][]*Player {
-	betPlayers := make(map[int32][]*Player, 0)
-	for _, p := range r.sitPlayer {
-		if p.Uid == r.banker || !p.IsXian {
-			continue
-		}
-
-		for _, p1 := range r.player {
-			if _, ok := p1.SitBet[p.Sit]; !ok {
-				continue
-			}
-			if _, ok := betPlayers[p.Sit]; ok {
-				betPlayers[p.Sit] = append(betPlayers[p.Sit], p1)
-			} else {
-				betPlayers[p.Sit] = []*Player{
-					p1,
-				}
-			}
-		}
-	}
-
-	return betPlayers
-}
-
 func (r *NiuNiuRoom) updateDbStatus(status int32) {
 	go func() {
 		roomInfo := model.NiuNiuRoomInfo{
 			Status: status,
 		}
 
-		db := NiuNiuDB.Model(&model.NiuNiuRoomInfo{}).Debug()
+		db := common.DBMap["niuniu"].Model(&model.NiuNiuRoomInfo{})
 		if err := db.Where("RoomID = ?", r.roomId).Updates(roomInfo).Error; err != nil {
 			logger.Errorf("Update NiuNiuRoomInfo Failed, err=%v,data=%v", err, roomInfo)
 		}
@@ -714,6 +904,7 @@ func (r *NiuNiuRoom) onSettle() {
 	playerWinGold := make(map[int64]float32)
 	niuTypeWin := make(map[int64]bool)
 	betPlayer := make(map[int64]*model.BetPlayer)
+	hasNiuNiu := make(map[int64]bool)
 
 	//分别找出庄家赢的和玩家赢的列表
 	flags := make(map[int64]bool)
@@ -736,10 +927,14 @@ func (r *NiuNiuRoom) onSettle() {
 			bp, ok := betPlayer[p1.Uid]
 			if !ok {
 				bp = &model.BetPlayer{
-					Uid:    p.Uid,
+					Uid:    p1.Uid,
 					SitBet: make([]*model.BetInfo, 0, len(p.SitBet)),
 				}
 				betPlayer[p1.Uid] = bp
+			}
+
+			if p.NiuType == NIU_NIU {
+				hasNiuNiu[p1.Uid] = true
 			}
 
 			betWin := float32(sitBet.bet)
@@ -771,19 +966,32 @@ func (r *NiuNiuRoom) onSettle() {
 		}
 	}
 
+	var totalOutWin int64
+	var totalOutLose int64
 	sitPlayers := make(model.SitPlayers, 0, len(playerWinGold))
 	for _, p := range r.player {
 		if p.Uid != r.banker && p.TotalBet == 0 {
 			continue
 		}
 
-		p.Gold += playerWinGold[p.Uid]
+		winGold := playerWinGold[p.Uid]
+		p.Gold += winGold
+		enterInfo := r.findEnterPlayer(p.Uid)
+		enterInfo.StashGold = p.StashGold
+		enterInfo.Gold = int32(p.Gold)
 
 		settleInfo := &pb.SettleInfo{
-			Uid:     p.Uid,
-			WinGold: playerWinGold[p.Uid],
-			Gold:    p.Gold,
+			Uid:    p.Uid,
+			SitBet: make(map[int32]int32),
+			Gold:   p.Gold,
 		}
+
+		if sitBet, ok := betPlayer[p.Uid]; ok {
+			for _, v := range sitBet.SitBet {
+				settleInfo.SitBet[v.Sit] = int32(v.Win)
+			}
+		}
+
 		settles = append(settles, settleInfo)
 
 		if flag, ok := flags[p.Uid]; ok && flag {
@@ -792,6 +1000,7 @@ func (r *NiuNiuRoom) onSettle() {
 			settleInfo.ActualWin = false
 		}
 
+		//这里指坐下并且参与本局牌局的玩家
 		if p.IsXian {
 			settleInfo.HandResult = &pb.HandResult{
 				Type:       pb.NiuType(p.NiuType),
@@ -814,6 +1023,12 @@ func (r *NiuNiuRoom) onSettle() {
 				})
 			}
 			sitPlayers = append(sitPlayers, sitPlayer)
+		} else {
+			if winGold > 0 {
+				totalOutWin += int64(winGold)
+			} else {
+				totalOutLose += int64(winGold)
+			}
 		}
 	}
 
@@ -832,6 +1047,7 @@ func (r *NiuNiuRoom) onSettle() {
 		EndTime:     time.Now(),
 		SitPlayer:   &sitPlayers,
 		BetPlayer:   &betPlayers,
+		BankerWin:   int32(playerWinGold[r.banker]),
 	}
 
 	winLoseList := make([]*model.NiuNiuWinLoseInfo, 0, len(r.player))
@@ -844,57 +1060,62 @@ func (r *NiuNiuRoom) onSettle() {
 			Uid:       p.Uid,
 			RoomID:    r.roomId,
 			Round:     r.round,
-			TotalBet:  p.TotalBet,
+			BuyIn:     p.RoundBuyIn,
 			Timestamp: time.Now(),
+		}
+
+		if hasNiuNiu[p.Uid] {
+			info.HasNiuNiu = 1
+		}
+
+		if p.IsXian {
+			info.XianBet = p.TotalBet
+		} else {
+			info.OutBet = p.TotalBet
 		}
 		info.TotalWin = playerWinGold[p.Uid]
 		winLoseList = append(winLoseList, info)
 	}
 
-	enterPlayer := make([]int64, 0)
-	for k, _ := range r.enterPlayer {
-		enterPlayer = append(enterPlayer, k)
-	}
-
-	data, _ := json.Marshal(&enterPlayer)
+	data, _ := json.Marshal(r.enterPlayer)
 	roomInfo := model.NiuNiuRoomInfo{
 		EnterPlayer: string(data),
 		Round:       r.round,
 	}
 
-	if NiuNiuDB != nil {
-		go func() {
-			db := NiuNiuDB.Model(&model.NiuNiuRoundInfo{}).Debug()
-			data, _ := json.Marshal(roundInfo)
-			logger.Debugf("RoundInfo:%v", string(data))
-			if err := db.Create(roundInfo).Error; err != nil {
-				logger.Errorf("Create NiuNiuRoundInfo Failed, err=%v,data=%v", err, data)
-			}
+	go func() {
+		db := common.DBMap["niuniu"].Model(&model.NiuNiuRoundInfo{})
+		data, _ := json.Marshal(roundInfo)
+		logger.Debugf("RoundInfo:%v", string(data))
+		if err := db.Create(roundInfo).Error; err != nil {
+			logger.Errorf("Create NiuNiuRoundInfo Failed, err=%v,data=%v", err, data)
+		}
 
-			db = NiuNiuDB.Model(&model.NiuNiuWinLoseInfo{})
-			data, _ = json.Marshal(winLoseList)
-			logger.Debugf("WinLoseInfo:%v", string(data))
-			if err := db.Create(&winLoseList).Error; err != nil {
-				logger.Errorf("Create NiuNiuWinLoseInfo Failed, err=%v,data=%v", err, data)
-			}
+		db = common.DBMap["niuniu"].Model(&model.NiuNiuWinLoseInfo{})
+		data, _ = json.Marshal(winLoseList)
+		logger.Debugf("WinLoseInfo:%v", string(data))
+		if err := db.Create(&winLoseList).Error; err != nil {
+			logger.Errorf("Create NiuNiuWinLoseInfo Failed, err=%v,data=%v", err, data)
+		}
 
-			db = NiuNiuDB.Model(&model.NiuNiuRoomInfo{}).Debug()
-			if err := db.Where("RoomID = ?", r.roomId).Updates(roomInfo).Error; err != nil {
-				logger.Errorf("Update NiuNiuRoomInfo Failed, err=%v,data=%v", err, roomInfo)
-			}
-		}()
-	}
+		db = common.DBMap["niuniu"].Model(&model.NiuNiuRoomInfo{})
+		if err := db.Where("RoomID = ?", r.roomId).Updates(roomInfo).Error; err != nil {
+			logger.Errorf("Update NiuNiuRoomInfo Failed, err=%v,data=%v", err, roomInfo)
+		}
+	}()
 
 	bro := &pb.SettlementBro{
 		BankerUid: r.banker,
+		OutWin:    totalOutWin,
+		OutLose:   totalOutLose,
 		Infos:     settles,
 	}
 
-	r.sendMsgToAll("NiuNiu/OnSettleBro", pb.MsgID_SETTLEMENT_BRO, bro)
+	r.sendMsgToAll(pb.MsgID_SETTLEMENT_BRO, bro)
 	r.settleInfo = bro.Infos
 
 	d := r.updateRoomStage(pb.GameStage_STAGE_SETTLEMENT)
-	r.StartTimer(d, r.onNextRound)
+	r.StartTimer(d, r.onTurnBanker)
 }
 
 // 找到座位下正在游戏中的玩家，不包括本局开始后进入坐下的玩家
@@ -931,7 +1152,7 @@ func (r *NiuNiuRoom) getPlayer(rid int64) *Player {
 func (r *NiuNiuRoom) packAllFor(p *Player) []*pb.PlayerInfo {
 	list := make([]*pb.PlayerInfo, 0)
 	for _, v := range r.player {
-		info := v.packPlayer(v.Uid == p.Uid || v.IsShow)
+		info := v.packPlayer(v.Uid == p.Uid || v.IsShow, v.Uid == p.Uid)
 		if info.HandResult != nil {
 			info.HandResult.Multiplier = r.getNiuTypeMultiply(NiuType(info.HandResult.Type))
 		}
@@ -992,9 +1213,78 @@ func (r *NiuNiuRoom) Start() {
 }
 
 func (r *NiuNiuRoom) Stop() {
+	roomim.ClearRoomMute(r.roomId)
+	// 房间销毁时清理 IM 映射，避免 Redis 中残留无效房间数据。
+	if err := roomim.CleanupRoom(context.Background(), r.roomId); err != nil {
+		logger.Errorf("roomim.CleanupRoom failed, roomId=%v, err=%v", r.roomId, err)
+	}
 	r.stoped = true
 	r.DelayCalls = []*DelayCallInfo{}
 	close(r.MsgChan)
 	close(r.NetPktChan)
 	close(r.OfflineChan)
+	common.RoomPublisher.Publish(&common.ClubRoomEvent{
+		Type:   "room_delete",
+		ClubID: r.clubID,
+		RoomID: r.roomId,
+	})
+}
+
+func (r *NiuNiuRoom) UpdateUserGame(userId int32, roomId string) {
+	key := fmt.Sprintf("PublicUserInfo_%v", userId)
+	cmd := common.RedisMap["GatewayRedis15"].Client.HMSet(context.Background(), key,
+		"nGameId", NIUNIU_GAMEID, "sTableId",
+		roomId, "nRoomId", roomId,
+	)
+	if cmd.Err() != nil {
+		logger.Errorf("hmset faild, cmd:%v, err:%v", cmd.String(), cmd.Err())
+	}
+}
+
+func (r *NiuNiuRoom) DeleteUserGame(userId int32) {
+	key := fmt.Sprintf("PublicUserInfo_%v", userId)
+	cmd := common.RedisMap["GatewayRedis15"].Client.HDel(context.Background(), key,
+		"nGameId", "sTableId", "nRoomId",
+	)
+	if cmd.Err() != nil {
+		logger.Errorf("hdel faild, cmd:%v, err:%v", cmd.String(), cmd.Err())
+	}
+}
+
+func (r *NiuNiuRoom) UpdateRoomInRedis(data map[string]interface{}) {
+	event := &common.ClubRoomEvent{
+		ClubID: r.clubID,
+		RoomID: r.roomId,
+		Data:   data,
+		Type:   "room_update",
+	}
+
+	common.RoomPublisher.Publish(event)
+}
+
+func (r *NiuNiuRoom) CreateRoomInRedis() {
+	endTime := r.createTime.Add(time.Duration(r.config.RoomLast) * time.Minute)
+	var mapData = map[string]interface{}{
+		"roomId":       r.roomId,
+		"useSit":       r.getUseSit(),
+		"maxSit":       r.getMaxSit(),
+		"closeTime":    endTime.Unix(),
+		"lowBet":       r.config.LowBet,
+		"bankerMode":   int32(r.config.BankerMode),
+		"maxTurnRound": r.config.MaxTurnRound,
+		"name":         r.name,
+		"minPlayer":    r.config.MinPlayer,
+		"enterGold":    r.config.EnterGold,
+		"password":     r.config.Password,
+		"ttl":          int64(time.Until(endTime).Seconds()),
+	}
+
+	event := &common.ClubRoomEvent{
+		ClubID: r.clubID,
+		RoomID: r.roomId,
+		Data:   mapData,
+		Type:   "room_create",
+	}
+
+	common.RoomPublisher.Publish(event)
 }

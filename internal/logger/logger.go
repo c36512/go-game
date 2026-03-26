@@ -105,6 +105,11 @@ func Errorf(msg string, fields ...interface{}) {
 	L.Sugar().Errorf(msg, fields...)
 }
 
+// Error 输出错误日志
+func Fatalf(msg string, fields ...interface{}) {
+	L.Sugar().Fatalf(msg, fields...)
+}
+
 func DebugfCtx(ctx context.Context, msg string, fields ...interface{}) {
 	Ctx(ctx).Sugar().Debugf(msg, fields...)
 }

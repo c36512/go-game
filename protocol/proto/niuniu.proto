@@ -16,7 +16,8 @@ option go_package = "../pb";
 
 enum ModuleID {
   MODULE_NONE = 0;
-  MODULE_NIUNIU = 666;
+  MODULE_NIUNIU = 10666;
+  MODULE_LOBBY = 10263;
 }
 
 //消息ID
@@ -74,6 +75,8 @@ enum MsgID {
   SETTLEMENT_BRO = 90;
 	CARD_DISPATCH_REQ = 91;
 	CARD_DISPATCH_RSP = 92;
+
+  //心跳
   HEARTBEAT_REQ = 93;
   HEARTBEAT_RSP = 94;
 
@@ -82,6 +85,48 @@ enum MsgID {
 
   //更新游戏状态
   ROUND_STATUS_BRO = 110;
+
+  //轮庄通知
+  TURN_BANKER_CHOOSE_BRO = 105;
+  //玩家请求是否接收轮庄
+  TURN_BANKER_REQ = 106;
+  //响应
+  TURN_BANKER_RSP = 107;
+  //轮庄庄家通知
+  TURN_BANKER_BRO = 108;
+
+  //发送表情
+  SEND_EMOJI_REQ = 115;
+  SEND_EMOJI_RSP = 116;
+  SEND_EMOJI_BRO = 117;
+
+  //发送文字
+  SEND_TEXT_REQ = 120;
+  SEND_TEXT_RSP = 121;
+  SEND_TEXT_BRO = 122;
+
+  //发送红包
+  SEND_RED_PACKET_REQ = 123;
+  SEND_RED_PACKET_RSP = 124;
+  SEND_RED_PACKET_BRO = 125;
+  //设置个人 IM 屏蔽
+  SET_IM_MUTE_REQ = 126;
+  SET_IM_MUTE_RSP = 127;
+  //买入
+  BUY_IN_REQ = 130;
+  BUY_IN_RSP = 131;
+  BUY_IN_BRO = 132;
+  //撤码
+  RETRIEVE_REQ = 135;
+  RETRIEVE_RSP = 136;
+  RETRIEVE_NOT = 137;
+  RETRIEVE_BRO = 138;
+
+  //大厅数据通知
+  GET_CLUB_NIUNIU_ROOM_REQ = 1000;
+  GET_CLUB_NIUNIU_ROOM_RSP = 1001;
+  //房间数据更新提醒
+  CLUB_ROOM_INFO_NOT = 1002;
 }
 
 enum GameMode {
@@ -115,6 +160,8 @@ enum GameStage {
   STAGE_NEXT_ROUND = 9;
   //解散中
   STAGE_DISMISS = 10;
+  //轮庄中
+  STAGE_TURN_BANKER = 11;
 }
 
 //牌、牌型
@@ -186,7 +233,8 @@ message PlayerInfo {
   //座位编号 1-N，如果 sit 为0，表示为旁观玩家
   int32 sit = 3;
   string nickname = 4;
-  string headurl = 5;
+  //头像id,1-10
+  int32 head_id = 5;
   //玩家对每个座位的投注
   map<int32, int32> sit_bet = 6;
   repeated Card cards = 7;
@@ -195,6 +243,14 @@ message PlayerInfo {
   HandResult hand_result = 10;
   //离桌留座剩余时间，-1表示没有离桌留座
   int32 keep_sit_remain = 11;
+  //买入筹码剩余时间
+  int32 buyin_remain = 12;
+  //暂存金币
+  int32 stash_gold = 13;
+  //剩余金币
+  int32 remain_gold = 14;
+  //是否自动撤码
+  bool auto_retrieve = 15;
 }
 
 message GameConfig {
@@ -218,11 +274,10 @@ message GameConfig {
   bool can_retrieve = 9;
   //是否可以咪牌
   bool can_mi_card = 10;
-  //屏蔽的ip列表
-  repeated string ban_ips = 11;
-  //牛的倍数，0无牛，1牛1-牛6,2牛7-牛8,3牛9,4炸弹，5牛牛、五花牛、五小牛
-  //弃用，这个客户端不能设置
-  repeated float multiple = 12;
+  //强制下庄金额
+  int32 leave_banker_gold = 11;
+  //入座下注
+  int32 sit_bet = 12;
   //轮庄局数
   int32 max_turn_round = 13;
   //底注
@@ -235,17 +290,28 @@ message GameConfig {
   int32 min_player = 17;
   //不能超过这个人数上限
   int32 max_player = 18;
-  //可以下注的额度
-  repeated int32 bets = 19;
   //座位数
   int32 max_sit = 20;
   //房间时长（分钟）
   int32 room_last = 21;
+  //密码
+  string password = 22;
+  //闲家最大下注金额
+  int32 max_bet = 23;
+  //实时音频
+  bool enable_voice = 24;
+  //抽佣比例(*10000)
+  int32 fee_rate = 25;
+  //最小买入
+  int32 min_buy_in = 26;
+  //撤码的最大值
+  int32 retrieve_gold = 27;
 }
 
 message CreateRoomReq {
   string room_id = 1;
   GameConfig config = 2;
+  string name = 3;
 }
 
 message CreateRoomRsp {
@@ -277,6 +343,8 @@ message JoinReq {
   int64 uid = 2;
   string token = 3;
   int32 gold = 4;
+  int32 head_id = 5;
+  string nick_name = 6;
 }
 
 message JoinRsp {
@@ -301,6 +369,14 @@ message JoinRsp {
   repeated SettleInfo settle_info = 10;
   //玩家是否中途站起
   bool is_mid_stand = 11;
+  // IM 房 token，由服务端在玩家进入房间时动态向 NewPlatform 获取
+  string im_token = 12;
+  // 当前玩家屏蔽的 IM 用户列表
+  repeated int64 im_mute_uids = 13;
+  // IM 房间号，当前实现为牛牛房间号，同时也是请求 NewPlatform 时使用的 tname
+  string im_room_id = 14;
+  // IM appKey，和 Cservice 一样从 Redis 的 IMAppWebKey.appKey 读取
+  string im_app_key = 15;
 }
 
 message JoinBro {
@@ -335,6 +411,8 @@ message SitRsp {
   int32 result = 1;
   //1游戏中中途站起，用于显示再次坐下按钮
   int32 status = 2;
+  //透传 SitReq.sit
+  int32 sit = 3;
 }
 message SitBro {
   //多个玩家站起，只有在 sit为0会有多个玩家
@@ -343,6 +421,10 @@ message SitBro {
   int32 sit = 2;
   //站起原因：0自己操作，1金币不满足坐下条件，2所有玩家都不符合当庄条件,3中途站起i回合开始时被动站起
   int32 reason = 3;
+  //买入剩余时间：-1表示已经买入（秒）
+  int32 buying_remain = 4;
+  //桌上筹码，（玩家重新上桌，自动买入筹码这里才会>0）
+  int32 gold = 5;
 }
 
 //离桌留座
@@ -354,7 +436,7 @@ message KeepSitRsp {
   int32 result = 1;
 }
 message KeepSitBro {
-  int64 uid = 1;
+  repeated int64 uid = 1;
   //剩余时间(秒),-1表示取消
   int32 time_remain = 2;
 }
@@ -400,6 +482,8 @@ message BetInfo {
   int64 uid = 4;
   //下注玩家的剩余金币
   float gold = 6;
+  //当前玩家在该座位下下注的总数
+  int32 sit_bet = 7;
 }
 
 message BetBro {
@@ -484,7 +568,8 @@ message ShowBro {
 //结算广播
 message SettleInfo {
   int64 uid = 1;
-  float win_gold = 2;
+  //玩家在某个座位的下注
+  map<int32, int32> sit_bet = 2;
   //如果 hand_result 为空或者未初始化，表示没有手牌（外围或者本局开始后才坐下）
   HandResult hand_result = 3;
   //true 手上筹码不足，没有获得全额赔付
@@ -496,6 +581,8 @@ message SettleInfo {
 message SettlementBro {
   int64 banker_uid = 1;
   repeated SettleInfo infos = 2;
+  int64 out_win = 3;
+  int64 out_lose = 4;
 }
 
 //本局开始通知
@@ -527,9 +614,215 @@ message CardDispatchRsp {
 }
 
 message HeartBeatReq {
-
 }
 
 message HeartBeatRsp {
-  
 }
+
+//广播给所有玩家需要谁轮庄
+message TurnBankerChooseBro {
+  int64 uid = 1;
+}
+
+//玩家请求是否接收轮庄
+message TurnBankerReq {
+  //接受为 true，拒绝为 false
+  bool confirm = 1;
+}
+
+//响应
+message TurnBankerRsp {
+  int32 result = 1;
+}
+
+//轮庄庄家通知（玩家接受还是拒绝）
+message TurnBankerBro {
+  int64 uid = 1;
+  bool confirm = 2;
+}
+
+message SendEmojiReq {
+  //发送对象
+  int64 receiver = 1;
+  //表情ID
+  int32 emoji_id = 2;
+}
+
+message SendEmojiRsp {
+  int32 result = 1;
+}
+
+message SendEmojiBro {
+  //发送人
+  int64 sender = 1;
+  //发送对象
+  int64 receiver = 2;
+  //表情ID
+  int32 emoji_id = 3;
+}
+
+message SendTextReq {
+  string text = 1;
+}
+
+message SendTextRsp {
+  int32 result = 1;
+}
+
+message SendTextBro {
+  int64 sender = 1;
+  string text = 2;
+}
+
+message SetImMuteReq {
+  //被屏蔽的玩家
+  int64 target_uid = 1;
+  //true 屏蔽，false 取消屏蔽
+  bool muted = 2;
+}
+
+message SetImMuteRsp {
+  //0 成功
+  //1 当前玩家不存在
+  //2 目标玩家不存在
+  //3 不能屏蔽自己
+  //4 Redis同步失败
+  int32 result = 1;
+  int64 target_uid = 2;
+  bool muted = 3;
+  repeated int64 im_mute_uids = 4;
+}
+
+message SendRedPacketReq {
+  //接收对象
+  int64 receiver = 1;
+  //红包金额
+  int32 amount = 2;
+}
+
+message SendRedPacketRsp {
+  //0成功，负数为房间内参数错误，正数为红包服务错误
+  int32 result = 1;
+  string msg = 2;
+  int64 receiver = 3;
+  int32 amount = 4;
+}
+
+message SendRedPacketBro {
+  //发送人
+  int64 sender = 1;
+  //接收对象
+  int64 receiver = 2;
+  //红包金额
+  int32 amount = 3;
+}
+
+//买入
+message BuyInReq {
+  int32 num = 1;
+}
+
+message BuyInRsp {
+  int32 result = 1;
+  //桌上筹码
+  int32 gold = 2;
+  //暂存筹码
+  int32 stash_gold = 3;
+  //剩余筹码
+  int32 remain_gold = 4;
+}
+
+message BuyInBro {
+  int64 uid = 1;
+  int32 num = 2;
+}
+
+//撤码
+message RetrieveReq {
+  int32 num = 1;
+  bool auto = 2;
+}
+
+message RetrieveRsp {
+  int32 result = 1;
+  //1已经成功，2下一局开始执行撤码
+  int32 status = 2;
+}
+
+message RetrieveInfo {
+  int64 uid = 1;
+  //桌上筹码
+  int32 gold = 2;
+  //暂存区筹码
+  int32 stash_gold = 3;
+}
+
+message RetrieveBro {
+  repeated RetrieveInfo list = 1;
+}
+
+message RetrieveFailNot {
+  //1自动撤码筹码不足，2手动撤码筹码不足
+  int32 status = 1;
+}
+
+/* ↓↓↓↓↓↓↓↓↓↓ 德州相关 ↓↓↓↓↓↓↓↓↓↓ */
+message RoomInfo {
+  string room_id = 1;
+  //房间名称
+  string name = 2;
+  //最大座位
+  int32 max_sit = 3;
+  //坐人的座位数
+  int32 use_sit = 4;
+  //结束时间(unix time)
+  int64 close_time = 5;
+  //最小下注
+  int32 low_bet = 6;
+  //庄家模式，1抢庄，2固定庄，3轮庄，4上庄，5通比 (目前只有轮庄)
+  int32 banker_mode = 7;
+  //轮庄局数
+  int32 max_turn_round = 8;
+  //游戏id
+  int32 game_id = 9;
+  //开桌人数
+  int32 min_player = 10;
+  //进入门槛
+  int32 enter_gold = 11;
+  //创建者
+  int64 creator = 12;
+  //是否是私人房
+  bool has_password = 13;
+}
+
+//main_cmd:263,sub_cmd:120
+//这个协议的字段和德州的 Ruq_Logon 同名字段含义一样
+message GetClubNiuNiuRoomReq {
+  string token = 1;
+  //俱乐部id
+  int32 club_id = 2;
+  //开始索引
+  int32 index = 3;
+  //数量
+  int32 count = 4;
+}
+
+//main_cmd:263,sub_cmd:121
+message GetClubNiuNiuRoomRsp {
+  int32 result = 1;
+  repeated RoomInfo room_list = 2;
+  //开始索引
+  int32 index = 3;
+  //数量
+  int32 count = 4;
+}
+
+//main_cmd:263,sub_cmd:122
+message ClubRoomInfoNot {
+  string room_id = 1;
+  //room_create,room_update,room_delete
+  string type = 2;
+  //房间相关信息（如果是删除，这里为空）
+  RoomInfo room_info = 3;
+}
+/* ↑↑↑↑↑↑↑↑↑↑ 德州相关 ↑↑↑↑↑↑↑↑↑↑ */
