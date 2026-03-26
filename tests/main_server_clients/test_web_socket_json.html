@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>test_web_socket.html</title>
+</head>
+<body>
+    
+<script type="text/javascript">
+/*
+var web_socket = new WebSocket("ws://127.0.0.1:3653");
+
+console.log("My: test_web_socket");
+
+web_socket.onopen = function()
+{
+	  console.log("My: 发送客户端消息");
+	  
+    // 发送 hello 消息
+    web_socket.send(JSON.stringify(
+    {
+    	  hello: 
+		    {
+		        name: "demo"
+		    }
+    }));
+};
+*/
+
+var ws = new WebSocket("ws://127.0.0.1:8080")
+
+ws.onopen = function() 
+{
+	  var message = JSON.stringify(
+    {
+    	  Hello: 
+    	  {
+            Name: "demo"
+        }
+    });
+	  
+    // 发送 Hello 消息
+    ws.send(message);
+    
+    console.log("My: 已发送消息 =>");
+    console.log(message);
+}
+</script>
+    
+</body>
+</html>

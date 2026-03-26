@@ -1,0 +1,37 @@
+{
+	"LogLevel": "debug",
+	"LogPath": "./log",
+	"TCPAddr": "127.0.0.1:3653",
+	"WSAddr": "192.168.31.11:50043",
+	"MaxConnNum": 20000,
+	"ConsolePort": 3333,
+	"HttpPort": "8080",
+	"LocalHost": "127.0.0.1",
+	"TexasPokerModuleIsRun": true,
+	"HttpModuleIsRun": false,
+	
+	"MySql":
+	{
+        "Host": "192.168.31.11",
+	    "Port": 3306,
+	    "Username": "root",
+	    "Password": "123123",
+	    "Database": "djh_accountsdb"
+	},
+
+	"Redis":
+	{
+        "Address": "192.168.31.11:6379",
+	    "Password": "123123",
+	    "Database": 15
+	},
+
+	"ConsulServiceMainServer":
+	{	
+	    "ServiceName": "main_server@abc123abc123aacc",
+	    "ServicePort": 50043,
+		"Address": "127.0.0.1:8500"
+	},
+
+	"NatsServer": "nats://127.0.0.1:4222"
+}

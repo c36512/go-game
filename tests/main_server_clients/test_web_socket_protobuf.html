@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>test_protobuf.html</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/protobufjs/7.2.4/protobuf.min.js"></script>
+    <!-- <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.4/dist/protobuf.min.js"></script> -->
+
+</head>
+<body>
+
+<script type="text/javascript">
+// 引入 protobuf.js 库 (需要在HTML中通过CDN引入或者在Node.js中require)
+
+// 定义 proto 内容
+const protoContent =
+`
+syntax = "proto2";
+package msg;
+
+// 添加 go_package 选项
+// option go_package = "./;msg";  // 相对路径，包名为 msg
+
+message Test {
+	required string text = 1;
+}
+
+message Demo {
+	required int32 demo_id = 1;
+}
+
+//大厅登陆返回 LogonRsp_CMD
+message LogonRsp
+{
+	message UserInfo
+	{
+		 required int32  nUserID    = 2 [default = 0];	    // 用户ID
+		 required int32  nSex		= 3 [default = 0];	    // 性别
+		 required double nGold		= 4 [default = 0];	    // 金币
+		 required string sNickName  = 5 [default = ""];	    // 昵称
+		 required string sFaceID 	= 6 [default = ""];	    // 头像
+		 optional int32  nVisitor   = 7; //1是游客 2不是
+		 optional string sTime = 8;
+	}
+	//弃用了
+	 message CurrentPlaying
+	 {
+		required int32 nGameId=1;//当前所在游戏
+		required int32 nRoomId=2;//当前所在游戏房间
+		optional string sTableId =3 ;//当前所在游戏房间 id
+		optional int32 nClubId=4; //游戏房间所在的俱乐部id 如果nClubId是一个大于0，小于1000000,就是玩家所在分组的俱乐部大厅，大于等于1000000是私人俱乐部
+	 }
+	 required int32 nResult = 1   ; 		//登录结果:  0成功  1失败	
+	 optional UserInfo tUserInfo =2;		//登录成功时才有
+	 optional GameListNotify tGameList=3;	//游戏列表, 登录成功时才有
+	 optional CurrentPlaying tCurrentPlay=4;	//当前所在游戏信息, 玩家当前正在某游戏中玩时才有 （弃用了）
+	 optional int32 nLastClubId=5; //上一次登录的俱乐部id 如果nLastClubId是一个大于0，小于1000000,就是玩家所在分组的俱乐部大厅，大于等于1000000是私人俱乐部
+	 optional string tExtraConfigureInfo =6;		//登录成功时才有(游戏金币显示;) cjson格式 后台配置信息
+}
+
+//游戏列表更新通知	GameListNotify_CMD 
+message GameListNotify 
+ {
+   message GameItem 
+   {      
+	   required int32 	nGameId     	= 1 ;       				//游戏id, 105:扎金花 113:三公 106:21点 104:百人牛牛 103:通比牛牛 ...
+	   required int32   nGameOrder  	= 3 [default = 1];  		//游戏排序的位置:1 -- 100 
+	   required int32   nGameStatus 	= 4 [default = 0]; 			//游戏状态:0默认 1热门 2最新 3即将开启 4正在维护 5未开放
+	   required string  sIconUrl    	= 5 [default = ""]; 		// 图标地址
+	   required string  sGamePath   	= 6 [default = ""]; 		// 游戏路径
+	   required string  sVersion    	= 7 [default = ""]; 		// 版本号
+	   required string  sZipFilePath 	= 8 [default = ""];			// 地址
+	   required string  sMD5FilePath    = 9 [default = ""];			// 地址
+	   optional int32   nPeople=10;									// 人數
+   	}
+    repeated GameItem arrGameItems = 2;
+	optional int32 nErrCode = 3;			//错误码,异常时有 1:Config_GameList没有配置游戏或者后台没开游戏，2：Config_Update_Package没有配置对应平台的游戏
+	optional string sErrStr =4;				//异常描述 (异常时有，例如:找不到对应的服务器) 英文描述
+}
+`;
+
+// 创建一个 Blob 对象用于加载 proto 内容
+const blob = new Blob([protoContent], { type: 'text/plain' });
+const protoUrl = URL.createObjectURL(blob);
+
+// 加载 proto 文件
+protobuf.load(protoUrl, function(error, root)
+{
+    if (error)
+    {
+        console.error("Proto 加载错误:", error);
+        return;
+    }
+
+    const Test = root.lookupType("msg.Test");
+    const Demo = root.lookupType("msg.Demo");
+    const LoginResponse = root.lookupType("msg.LogonRsp");
+
+    // 创建 WebSocket 连接
+    const ws = new WebSocket("ws://127.0.0.1:50043");
+    ws.binaryType = "arraybuffer";    // 或 blob
+
+    ws.onopen = function open()
+    {
+        console.log("My: open");
+
+        // 创建消息
+        const message = Demo.create( { demoId: 222 } );
+        const buffer = Demo.encode(message).finish();
+        
+        var message_id = 1;    // 消息 id 号
+
+        // 添加两字节消息 id 号到头部     
+				var header = new Uint8Array(2);
+				header[0] = (message_id >> 8) & 0xFF;
+				header[1] = message_id & 0xFF;
+
+        const buffer_all = new Uint8Array(header.length + buffer.length);
+        buffer_all.set(header);
+        buffer_all.set(buffer, header.length);
+
+        // 发送消息
+        ws.send(buffer_all);
+
+        console.log("My: 已发送，message_id =>", message_id);
+        console.log("My: 已发送消息 =>", buffer_all);
+    };
+
+    ws.onmessage = (event) =>
+    {
+    	  console.log("My: 收到，event.data => ");
+        console.log(event.data);
+
+        // 接收二进制数据
+        const data = new Uint8Array(event.data);
+        
+        var first_byte = data[0];    // 取出头部两字节消息 id 号
+        var second_byte = data[1];
+        var message_id = (first_byte << 8) | second_byte;
+        
+        console.log("My: 收到，message_id => " + message_id);
+
+        var message;    
+        
+        if (0 == message_id)   
+        {
+				    // 解析消息（去掉前两个字节）
+            message = Test.decode( data.slice(2) );
+            
+            console.log("My: 收到，message => ");
+            console.log(message);
+				} 
+				
+				if (1 == message_id) 
+        {
+				    // 解析消息（去掉前两个字节）
+            message = Demo.decode( data.slice(2) );
+            
+            console.log("My: 收到，message => ");
+            console.log(message);
+            
+            setTimeout(() =>
+					  {
+					      // 创建消息
+				        const message_send = Test.create( { text: "From Demo" } );
+				        const buffer = Test.encode(message_send).finish();
+				        
+				        var message_id = 0;    // 消息 id 号
+
+				        // 添加两字节消息 id 号到头部     
+								var header = new Uint8Array(2);
+								header[0] = (message_id >> 8) & 0xFF;
+								header[1] = message_id & 0xFF;
+
+				        const buffer_all = new Uint8Array(header.length + buffer.length);
+				        buffer_all.set(header);
+				        buffer_all.set(buffer, header.length);
+
+				        // 发送消息
+				        ws.send(buffer_all);
+
+				        console.log("My: 已发送，message_id =>", message_id);
+				        console.log("My: 已发送消息 =>", buffer_all);
+				        
+					  }, 500);    // 500 毫秒后执行        
+				}
+				
+				if (2 == message_id)   
+        {
+				    // 解析消息（去掉前两个字节）
+            message = LoginResponse.decode( data.slice(2) );
+            
+            console.log("My: 收到，message => ");
+            console.log(message);
+				}
+    };
+
+    ws.onerror = function error(err)
+    {
+        console.error("WebSocket 错误:", err);
+    };
+
+    ws.onclose = function close()
+    {
+        console.log("WebSocket 连接已关闭");
+    };
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,535 @@
+syntax = "proto3";
+
+// package 决定了 proto 文件内部的命名空间
+package proto;
+
+// go_package 决定了生成的 .pb.go 文件的包名和存放路径
+// 建议指向：项目名/生成的代码存放目录/包名
+option go_package = "../pb";
+
+/*
+  协议说明：
+  8字节 ver(1)|check(1)|packet_size(2,LE)|main_cmd(2,LE)|sub_cmd(2,LE)
+  紧跟 body_len(2,LE) + body(body_len)
+  packet_sz == 8 + 2 + body_len
+*/
+
+enum ModuleID {
+  MODULE_NONE = 0;
+  MODULE_NIUNIU = 666;
+}
+
+//消息ID
+enum MsgID {
+  MSG_NIUNIU_NONE = 0;
+  //创建房间
+  CREATE_ROOM_REQ = 1;
+  CREATE_ROOM_RSP = 2;
+  //删除房间
+  DELETE_ROOM_REQ = 3;
+  DELETE_ROOM_RSP = 4;
+  DELETE_ROOM_BRO = 5;
+  //加入游戏
+  JOIN_REQ = 10;
+  JOIN_RSP = 11;
+  JOIN_BRO = 12;
+  //离开房间
+  LEAVE_REQ = 15;
+  LEAVE_RSP = 16;
+  LEAVE_BRO = 17;
+  //坐下
+  SIT_REQ = 20;
+  SIT_RSP = 21;
+  SIT_BRO = 22;
+  //离桌留座
+  KEEP_SIT_REQ = 27;
+  KEEP_SIT_RSP = 28;
+  KEEP_SIT_BRO = 29;
+  //准备
+  READY_REQ = 30;
+  READY_RSP = 31;
+  READY_BRO = 32;
+  //下注
+  BET_REQ = 40;
+  BET_RSP = 41;
+  BET_BRO = 42;
+  //续押
+  BET_PREV_REQ = 45;
+  BET_PREV_RSP = 46;
+  //抢庄
+  ROB_BANKER_REQ = 50;
+  ROB_BANKER_RSP = 51;
+  ROB_BANKER_BRO = 52;
+  //发牌(服务器主动通知)
+  DEAL_NOT = 60;
+  //看牌
+  PEEK_REQ = 70;
+  PEEK_RSP = 71;
+  PEEK_BRO = 72;
+  //亮牌
+  SHOW_REQ = 80;
+  SHOW_RSP = 81;
+  SHOW_BRO = 82;
+  //结算
+  SETTLEMENT_BRO = 90;
+	CARD_DISPATCH_REQ = 91;
+	CARD_DISPATCH_RSP = 92;
+  HEARTBEAT_REQ = 93;
+  HEARTBEAT_RSP = 94;
+
+  //本局开始
+  NEXTROUND_BRO = 100;
+
+  //更新游戏状态
+  ROUND_STATUS_BRO = 110;
+}
+
+enum GameMode {
+  MODE_UNKNOWN = 0;
+  //抢庄模式
+  MODE_ROB_BANKER = 1;
+  //轮庄
+  MODE_TURN_BANKER = 3;
+}
+
+//游戏阶段
+enum GameStage {
+  STAGE_UNKNOWN = 0;
+  //玩家准备
+  STAGE_WAIT_READY = 1;
+  //玩家下注
+  STAGE_BET = 2;
+  //如果是抢庄模式发3张，否则发5张
+  STAGE_DEAL = 3;
+  //抢庄或者轮庄
+  STAGE_ROB_BANKER = 4;
+  //抢庄模式下的发牌阶段2，如果不是抢庄模式，不会有这个阶段
+  STAGE_DEAL_2 = 5;
+  //看牌（咪牌）
+  STAGE_PEEK = 6;
+  //结算前亮牌，系统强制全部亮牌，(先屏蔽，和结算数据一块下发)
+  //STAGE_SHOW = 7;
+  //结算
+  STAGE_SETTLEMENT = 8;
+  //本局开始
+  STAGE_NEXT_ROUND = 9;
+  //解散中
+  STAGE_DISMISS = 10;
+}
+
+//牌、牌型
+enum Suit {
+  SUIT_UNKNOWN = 0;
+  DIAMOND = 1;
+  CLUB = 2;
+  HEART = 3;
+  SPADE = 4;
+}
+
+enum Rank {
+  RANK_UNKNOWN = 0;
+  A = 1;
+  TWO = 2;
+  THREE = 3;
+  FOUR = 4;
+  FIVE = 5;
+  SIX = 6;
+  SEVEN = 7;
+  EIGHT = 8;
+  NINE = 9;
+  TEN = 10;
+  J = 11;
+  Q = 12;
+  K = 13;
+}
+
+enum NiuType {
+  NIU_NONE = 0;
+  NIU_1 = 1;
+  NIU_2 = 2;
+  NIU_3 = 3;
+  NIU_4 = 4;
+  NIU_5 = 5;
+  NIU_6 = 6;
+  NIU_7 = 7;
+  NIU_8 = 8;
+  NIU_9 = 9;
+  NIU_NIU = 10;
+  BOMB = 11;
+  FIVE_FLOWER = 12;
+  FIVE_SMALL = 13;
+}
+
+//单张牌
+message Card {
+  Suit suit = 1;
+  Rank rank = 2;
+}
+
+//手牌
+message HandCards {
+  repeated Card cards = 1; // 5 张
+}
+
+//手牌最大判断结果
+message HandResult {
+  NiuType type = 1;
+  float multiplier = 2;
+  HandCards sorted_card = 3;
+}
+
+message PlayerInfo {
+  //下注额度
+  int32 bet = 1;
+  //金币总数
+  float gold = 2;
+  //座位编号 1-N，如果 sit 为0，表示为旁观玩家
+  int32 sit = 3;
+  string nickname = 4;
+  string headurl = 5;
+  //玩家对每个座位的投注
+  map<int32, int32> sit_bet = 6;
+  repeated Card cards = 7;
+  bool is_online = 8;
+  int64 uid = 9;
+  HandResult hand_result = 10;
+  //离桌留座剩余时间，-1表示没有离桌留座
+  int32 keep_sit_remain = 11;
+}
+
+message GameConfig {
+  //庄家模式，1抢庄，2固定庄，3轮庄，4上庄，5通比
+  GameMode banker_mode = 1;
+  //是否开启外围下注模式,固定庄模式和上庄模式可开启外围模式
+  bool outer_bet = 2;
+  //是否合庄
+  bool is_corp = 3;
+  //合庄需要资金
+  float corp_gold = 4;
+  //合庄限制最少人数
+  int32 corp_min = 5;
+  //合庄限制最多人数
+  int32 corp_max = 6;
+  //房间进入所需金币门槛
+  int32 enter_gold = 7;
+  //上庄需要条件
+  int32 banker_gold = 8;
+  //是否可撤码
+  bool can_retrieve = 9;
+  //是否可以咪牌
+  bool can_mi_card = 10;
+  //屏蔽的ip列表
+  repeated string ban_ips = 11;
+  //牛的倍数，0无牛，1牛1-牛6,2牛7-牛8,3牛9,4炸弹，5牛牛、五花牛、五小牛
+  //弃用，这个客户端不能设置
+  repeated float multiple = 12;
+  //轮庄局数
+  int32 max_turn_round = 13;
+  //底注
+  int32 low_bet = 14;
+  //最低带入金币，玩家资金低于这个值不能坐下
+  int32 low_mark_sit = 15;
+  //低于这个值会被强制站起
+  int32 low_mark_stand = 16;
+  //最低人数可以开始
+  int32 min_player = 17;
+  //不能超过这个人数上限
+  int32 max_player = 18;
+  //可以下注的额度
+  repeated int32 bets = 19;
+  //座位数
+  int32 max_sit = 20;
+  //房间时长（分钟）
+  int32 room_last = 21;
+}
+
+message CreateRoomReq {
+  string room_id = 1;
+  GameConfig config = 2;
+}
+
+message CreateRoomRsp {
+  //1房间已存在，2创建房间失败
+  int32 result = 1;
+  string room_id = 2;
+}
+
+message DeleteRoomReq {
+  string room_id = 1;
+  //0本回合结束后解散，1立即解散
+  int32 del_type = 2;
+}
+
+message DeleteRoomRsp {
+  int32 result = 1;
+}
+
+message DeleteRoomBro {
+  string room_id = 1;
+}
+
+//协议定义,*Req为客户端主动请求，服务器会回复*Rsp；
+//*Not为服务器主动通知客户端；
+//*Bro为服务器广播给玩家
+//加入房间
+message JoinReq {
+  string room_id = 1;
+  int64 uid = 2;
+  string token = 3;
+  int32 gold = 4;
+}
+
+message JoinRsp {
+  //1房间人数已满,2房间不存在或者已经解散
+  int32 result = 1;
+  GameStage stage = 2;
+  //玩家列表
+  repeated PlayerInfo players = 3;
+  //牌局配置，由后台设置的json或其它格式
+  GameConfig config = 4;
+  //每个座位下的总投注
+  map<int32, int32> total_bet = 5;
+  //下注玩家的限红
+  int32 bet_high_mark = 6;
+  //没有下注闲家的限红
+  int32 not_bet_high_mark = 7;
+  //当前阶段剩余的时间（秒）
+  int32 stage_remain = 8;
+  //庄家
+  int64 banker = 9;
+  //结算信息
+  repeated SettleInfo settle_info = 10;
+  //玩家是否中途站起
+  bool is_mid_stand = 11;
+}
+
+message JoinBro {
+  PlayerInfo player = 1;
+}
+
+//玩家离开房间
+message LeaveReq {
+  //0表示离开房间
+  int32 status = 1;
+}
+
+message LeaveRsp {
+  int32 result = 1;
+}
+
+message LeaveBro {
+  repeated int64 uid = 1;
+  //0表示主动离开，如果是游戏中，玩家不会从牌桌移除）；
+  //1表示掉线；
+  //2表示已经从排桌移除（比如玩家离线两分钟或者离开后被清除）；
+  int32 status = 2;
+}
+
+//坐下
+message SitReq {
+  //如果是0表示站起来
+  int32 sit = 1;
+}
+message SitRsp {
+  //1已经坐下了，2金币不够，3座位有人了,4已经站起来了
+  int32 result = 1;
+  //1游戏中中途站起，用于显示再次坐下按钮
+  int32 status = 2;
+}
+message SitBro {
+  //多个玩家站起，只有在 sit为0会有多个玩家
+  repeated int64 uid = 1;
+  //如果是0表示站起来
+  int32 sit = 2;
+  //站起原因：0自己操作，1金币不满足坐下条件，2所有玩家都不符合当庄条件,3中途站起i回合开始时被动站起
+  int32 reason = 3;
+}
+
+//离桌留座
+message KeepSitReq {
+  //true 站起， false 坐下
+  bool is_stand = 1;
+}
+message KeepSitRsp {
+  int32 result = 1;
+}
+message KeepSitBro {
+  int64 uid = 1;
+  //剩余时间(秒),-1表示取消
+  int32 time_remain = 2;
+}
+
+//准备
+message ReadyReq {
+  bool ready = 1;
+}
+
+message ReadyRsp {
+  int32 result = 1;
+}
+
+message ReadyBro {
+  int64 uid = 1;
+  bool ready = 2;
+}
+
+//下注
+message BetReq {
+  int32 sit = 2;
+  int32 bet = 3;
+}
+
+message BetRsp {
+  //1玩家不存在，2不是下注阶段
+  //3外围玩家不能下注，4闲家只能下注自己的位置
+  //5该座位没有闲家，6庄家不能下注，7下注限红
+  //8下注额不对，9金币不足，10不能给庄家下注
+  int32 result = 1;
+}
+
+message BetInfo {
+  // 下注的座位
+  int32 sit = 1;
+  //当前的下注额度
+  int32 bet = 5;
+  //闲家的下注数量
+  int32 xian_bet = 2;
+  //当前座位下注总数
+  int32 total_bet = 3;
+  //下注的玩家ID
+  int64 uid = 4;
+  //下注玩家的剩余金币
+  float gold = 6;
+}
+
+message BetBro {
+  repeated BetInfo list = 1;
+  //下注玩家限红
+  int32 bet_high_mark = 2;
+  //没有下注闲家的限红
+  int32 not_bet_high_mark = 3;
+}
+
+//下注
+message BetPrevReq {
+}
+
+message BetPrevRsp {
+  //1玩家不存在，2不是下注阶段
+  //3外围不能下注，4庄家不能下注
+  //5已经下注过了,6上局没有押注
+  int32 result = 1;
+}
+
+//抢庄，如果是抢庄模式客户端请求才有效
+message RobBankerReq {
+  int32 rob_rate = 1;
+}
+
+message RobBankerRsp {
+  //1玩家不存在，2不是抢庄阶段
+  //3不是抢庄模式
+  int32 result = 1;
+  int64 banker_uid = 2;
+  map<int64, int32> rob_rates = 3;
+}
+
+message RobBankerBro {
+    //庄家
+    int64 uid = 1;
+}
+
+//服务器通知客户端发牌
+message DealNot {
+  int64 uid = 1;
+  HandCards cards = 2;
+  bool final = 3; // true = 5 张
+  HandResult hand_result = 4;
+}
+
+//咪牌相关的协议暂时废弃
+//咪牌
+message PeekReq {
+  int32 sit = 1;
+}
+
+message PeekRsp {
+  //1玩家不存在，2不是看牌阶段
+  //3没有下注,4座位上没有玩家入座
+  int32 result = 1;
+  HandResult hand_result = 2;
+}
+
+message PeekBro {
+  //咪牌玩家
+  int64 uid = 1;
+  //咪牌的座位，如果-1,系统选择座位
+  int32 sit = 2;
+}
+
+//亮牌
+message ShowReq {
+}
+
+message ShowRsp {
+  //1玩家不存在，2不是看牌阶段
+  int32 result = 1;
+}
+
+message ShowBro {
+  int64 uid = 1;
+  HandResult hand_result = 2;
+}
+
+//结算广播
+message SettleInfo {
+  int64 uid = 1;
+  float win_gold = 2;
+  //如果 hand_result 为空或者未初始化，表示没有手牌（外围或者本局开始后才坐下）
+  HandResult hand_result = 3;
+  //true 手上筹码不足，没有获得全额赔付
+  bool actual_win = 4;
+  //手上剩余金币
+  float gold = 5;
+}
+
+message SettlementBro {
+  int64 banker_uid = 1;
+  repeated SettleInfo infos = 2;
+}
+
+//本局开始通知
+message NextRoundBro {
+  int32 round = 1;
+  //下一局庄家
+  int64 banker = 2;
+  //下注玩家限红
+  int32 bet_high_mark = 3;
+  //没有下注闲家的限红
+  int32 not_bet_high_mark = 4;
+}
+
+//服务器通知
+message RoundStatusBro {
+  //当前的状态
+  GameStage stage = 1;
+  //状态更新剩余时间
+  int32 countdown = 2;
+}
+
+message CardDispatchReq {
+  repeated DealNot user_card = 1;
+  string room_id = 2;
+}
+
+message CardDispatchRsp {
+	int32 result = 1;
+}
+
+message HeartBeatReq {
+
+}
+
+message HeartBeatRsp {
+  
+}

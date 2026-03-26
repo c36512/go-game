@@ -1,0 +1,19 @@
+syntax = "proto3";
+package main_server;
+
+/*
+添加 go_package 选项
+option go_package = "./;main_server";  // 相对路径，包名为 main_server
+*/
+
+// Test
+message Test 
+{
+	string text = 1;
+}
+
+// Demo
+message Demo 
+{
+	int32 demo_id = 1;
+}

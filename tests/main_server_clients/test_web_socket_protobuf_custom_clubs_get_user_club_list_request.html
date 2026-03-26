@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>test_protobuf.html</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/protobufjs/7.2.4/protobuf.min.js"></script>
+    <!-- <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.4/dist/protobuf.min.js"></script> -->
+
+</head>
+<body>
+
+<script type="text/javascript">
+// 引入 protobuf.js 库 (需要在HTML中通过CDN引入或者在Node.js中require)
+
+// 定义 proto 内容
+const protoContent =
+`
+syntax = "proto2";
+package msg;
+
+message Test {
+	required string text = 1;
+}
+
+//获取玩家的俱乐部列表请求 ClubSGetUserClubListReq_CMD
+message ClubSGetUserClubListReq
+{
+    required int32 nUserId=1 [default = 0]; //玩家id
+}
+
+//获取玩家的俱乐部列表返回 ClubSGetUserClubListResp_CMD
+message ClubSGetUserClubListResp
+{
+    repeated ClubSItem arrClub = 1; //俱乐部列表
+    required int32 nPage=2;//当前页
+    required int32 nAllPage=3;//总页数
+}
+
+message ClubSItem 
+{
+    required int32 nClubId = 1;//俱乐部id
+    required string sClubName=2;//俱乐部名称(Base64编码)
+    required int32 nMaster=3;//主席id
+}
+`;
+
+const blob = new Blob( [protoContent], { type: "text/plain" } );    // 创建一个 Blob 对象用于加载 proto 内容
+const protoUrl = URL.createObjectURL(blob);
+
+protobuf.load(protoUrl, function(error, root)    // 加载 proto 文件
+{
+    if (error)
+    {
+        console.error("My: 加载 proto 文件有错误 => ", error);
+
+        return;
+    }
+
+    var test = root.lookupType("msg.Test");
+    var my_request = root.lookupType("msg.ClubSGetUserClubListReq");
+    var my_response = root.lookupType("msg.ClubSGetUserClubListResp");
+
+    const ws = new WebSocket("ws://192.168.31.11:50043");    // 创建 WebSocket 连接
+    ws.binaryType = "arraybuffer";    // 或 blob
+
+    var HEADER_SIZE = 10;
+    var MAIN_CMD_TEST = 1;    // 直接定义业务指令，对应 Go 服务器端的 cmd_configs[0] = {1, 11}
+		var SUB_CMD_TEST = 11;
+		var MY_MAIN_CMD_REQUEST = 263;
+		var MY_SUB_CMD_REQUEST = 70;
+		var MY_MAIN_CMD_RESPONSE = 263;
+		var MY_SUB_CMD_RESPONSE = 71;
+
+		ws.onopen = function open()
+		{
+		    console.log("My: WebSocket 已连接");
+
+		    var payload = {nUserId: 16000032};
+		    var error_verify = my_request.verify(payload);
+
+		    // if (error_verify) throw Error(error_verify);
+
+		    const bodyBuffer = my_request.encode( my_request.create(payload) ).finish();    // 序列化 Protobuf body
+		    const bodyLen = bodyBuffer.length;
+		    const packetSize = HEADER_SIZE + bodyLen;
+
+		    const buffer = new ArrayBuffer(packetSize);    // 构建 10 字节协议头
+		    const view = new DataView(buffer);
+
+		    // | ver(1) | check(1) | packet_size(2) | main_cmd(2) | sub_cmd(2) | body_len(2) |
+		    view.setUint8(0, 1);                     // ver
+		    view.setUint8(1, 0);                     // check
+		    // view.setUint16(2, packetSize, false);    // packet_size（ 大端序 ）
+		    view.setUint16(2, packetSize, true);    // packet_size（ 小端序 ）
+
+		    view.setUint16(4, MY_MAIN_CMD_REQUEST, true);    // 发送指定的命令
+		    view.setUint16(6, MY_SUB_CMD_REQUEST, true);
+		    view.setUint16(8, bodyLen, true);
+
+		    const uint8Array = new Uint8Array(buffer);    // 填充 body 数据
+		    uint8Array.set(bodyBuffer, HEADER_SIZE);
+
+		    ws.send(buffer);
+
+		    console.log(`My: 已发送, main_cmd=${MY_MAIN_CMD_REQUEST}, sub_cmd=${MY_SUB_CMD_REQUEST}, 总长度=${packetSize}`);
+		};
+
+		ws.onmessage = (event) =>
+		{
+		    const arrayBuffer = event.data;
+
+		    if (arrayBuffer.byteLength < HEADER_SIZE)
+		    {
+		        console.error("My: 收到的数据长度不足协议头");
+
+		        return;
+		    }
+
+		    const view = new DataView(arrayBuffer);
+
+		    // const main_cmd = view.getUint16(4, false);    // 解析协议头，大端序
+		    const main_cmd = view.getUint16(4, true);    // 解析协议头，小端序
+		    const sub_cmd = view.getUint16(6, true);
+		    const bodyLen = view.getUint16(8, true);
+
+		    console.log(`My: 收到包, main_cmd=${main_cmd}, sub_cmd=${sub_cmd}, body_len=${bodyLen}`);
+
+		    const bodyUint8 = new Uint8Array(arrayBuffer, HEADER_SIZE, bodyLen);    // 只读 body 长度的部分
+
+		    if (main_cmd === MY_MAIN_CMD_RESPONSE && sub_cmd === MY_SUB_CMD_RESPONSE)    // 根据指令匹配解码
+		    {
+		        try
+		        {
+		            const message = my_response.decode(bodyUint8);
+
+		            console.log("My: 解码已成功，message => ", message);
+		        }
+		        catch (e)
+		        {
+		            console.error("My: 解码有错误，e.message => ", e.message);
+		        }
+		    }
+		    else if (main_cmd === MAIN_CMD_TEST && sub_cmd === SUB_CMD_TEST)    // 根据指令匹配解码
+		    {
+		        try
+		        {
+		            const message = test.decode(bodyUint8);
+
+		            console.log("My: 解码已成功，message => ", message);
+		        }
+		        catch (e)
+		        {
+		            console.error("My: 解码有错误，e.message => ", e.message);
+		        }
+		    }
+		    else
+		    {
+		        console.warn(`My: 未知的指令对 => ${main_cmd}-${sub_cmd}`);
+		    }
+		};
+
+    ws.onerror = function error(err)
+    {
+        console.error("My: WebSocket 错误，err => ", err);
+    };
+
+    ws.onclose = function close()
+    {
+        console.log("My: WebSocket 连接已关闭");
+    };
+});
+</script>
+
+</body>
+</html>

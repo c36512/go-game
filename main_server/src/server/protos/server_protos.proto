@@ -1,0 +1,24 @@
+syntax = "proto2";
+package main_server;
+
+// Test
+message Test
+{
+	optional string text = 1;
+}
+
+// Demo
+message Demo 
+{
+	required int32 demo_id = 1;
+}
+
+// HeartbeatRequest
+message HeartbeatRequest
+{
+}
+
+// HeartbeatResponse
+message HeartbeatResponse
+{
+}

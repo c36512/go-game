@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>test_protobuf.html</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/protobufjs/7.2.4/protobuf.min.js"></script>
+    <!-- <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.4/dist/protobuf.min.js"></script> -->
+
+</head>
+<body>
+
+<script type="text/javascript">
+// 引入 protobuf.js 库 (需要在HTML中通过CDN引入或者在Node.js中require)
+
+// 定义 proto 内容
+const protoContent =
+`
+syntax = "proto2";
+package msg;
+
+message Test 
+{
+	  optional string text = 1;
+}
+
+message HeartbeatRequest
+{
+}
+
+message HeartbeatResponse
+{
+}
+`;
+
+const blob = new Blob( [protoContent], { type: "text/plain" } );    // 创建一个 Blob 对象用于加载 proto 内容
+const protoUrl = URL.createObjectURL(blob);
+
+protobuf.load(protoUrl, function(error, root)    // 加载 proto 文件
+{
+    if (error)
+    {
+        console.error("My: 加载 proto 文件有错误 => ", error);
+
+        return;
+    }
+
+    var test = root.lookupType("msg.Test");
+    var my_request = root.lookupType("msg.HeartbeatRequest");
+    var my_response = root.lookupType("msg.HeartbeatResponse");
+
+    const ws = new WebSocket("ws://192.168.31.11:50043");    // 创建 WebSocket 连接
+    ws.binaryType = "arraybuffer";    // 或 blob
+
+    var HEADER_SIZE = 8;    // 只有 8 字节头 => 心跳包
+    var MAIN_CMD_TEST = 1;    // 直接定义业务指令，对应 Go 服务器端的 cmd_configs[0] = {1, 11}
+		var SUB_CMD_TEST = 11;
+		var MAIN_CMD_MY_REQUEST = 0;
+		var SUB_CMD_MY_REQUEST = 0;
+		var MAIN_CMD_MY_RESPONSE = 5;
+		var SUB_CMD_MY_RESPONSE = 0;
+
+		ws.onopen = function open()
+		{
+		    console.log("My: WebSocket 已连接");
+
+		    var packetSize = HEADER_SIZE;
+
+		    const buffer = new ArrayBuffer(packetSize);    // 构建 8 字节协议头 => 心跳包
+		    const view = new DataView(buffer);
+
+		    // | ver(1) | check(1) | packet_size(2) | main_cmd(2) | sub_cmd(2) |
+		    view.setUint8(0, 0);                     // ver
+		    view.setUint8(1, 0);                     // check
+		    // view.setUint16(2, packetSize, false);    // packet_size（ 大端序 ）
+		    view.setUint16(2, packetSize, true);    // packet_size（ 小端序 ）
+
+		    view.setUint16(4, MAIN_CMD_MY_REQUEST, true);    // 发送指定的命令
+		    view.setUint16(6, SUB_CMD_MY_REQUEST, true);
+
+		    ws.send(buffer);
+
+		    console.log(`My: 已发送, main_cmd=${MAIN_CMD_MY_REQUEST}, sub_cmd=${SUB_CMD_MY_REQUEST}, 总长度=${packetSize}`);
+		};
+
+		ws.onmessage = (event) =>
+		{
+		    const arrayBuffer = event.data;
+
+		    if (arrayBuffer.byteLength < HEADER_SIZE)
+		    {
+		        console.error("My: 收到的数据长度不足协议头");
+
+		        return;
+		    }
+
+		    const view = new DataView(arrayBuffer);
+
+		    // const main_cmd = view.getUint16(4, false);    // 解析协议头，大端序
+		    const main_cmd = view.getUint16(4, true);    // 解析协议头，小端序
+		    const sub_cmd = view.getUint16(6, true);
+
+		    console.log(`My: 收到包, main_cmd=${main_cmd}, sub_cmd=${sub_cmd}`);
+
+		    if (main_cmd === 0 && sub_cmd === SUB_CMD_MY_RESPONSE)    // 根据指令匹配解码，主指令 => 0 ，次指令 => 0 ，心跳包专用
+		    {
+		        console.log("My: 收到心跳包");
+		    }
+		    else if (main_cmd === MAIN_CMD_TEST && sub_cmd === SUB_CMD_TEST)    // 根据指令匹配解码
+		    {
+		    	  const bodyLen = view.getUint16(8, true);
+		    	  const bodyUint8 = new Uint8Array(arrayBuffer, 10, bodyLen);    // 只读 body 长度的部分
+		    	
+		        try
+		        {
+		            const message = test.decode(bodyUint8);
+
+		            console.log("My: 解码已成功，message => ", message);
+		        }
+		        catch (e)
+		        {
+		            console.error("My: 解码有错误，e.message => ", e.message);
+		        }
+		    }
+		    else
+		    {
+		        console.warn(`My: 未知的指令对 => ${main_cmd}-${sub_cmd}`);
+		    }
+		};
+
+    ws.onerror = function error(err)
+    {
+        console.error("My: WebSocket 错误，err => ", err);
+    };
+
+    ws.onclose = function close()
+    {
+        console.log("My: WebSocket 连接已关闭");
+    };
+});
+</script>
+
+</body>
+</html>

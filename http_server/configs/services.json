@@ -1,0 +1,12 @@
+{
+  "proxies": [
+    {
+      "path": "/one",
+      "service_name": "one"
+    },
+    {
+      "path": "/two",
+      "service_name": "two"
+    }
+  ]
+}

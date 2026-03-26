@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>test_help_info_request.html</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/protobufjs/7.2.4/protobuf.min.js"></script>
+
+</head>
+<body>
+
+<h3>HelpInfo 请求测试</h3>
+<p>打开浏览器控制台查看日志</p>
+
+<script type="text/javascript">
+
+const protoContent =
+`
+syntax = "proto2";
+package msg;
+
+// 请求登陆   SUB_REQ_LOGON
+message Ruq_Logon {
+	 required string Accounts = 1 [default = ""];
+	 required string Password = 2 [default = ""];
+	 required int32  Type	  = 3 [default = 1];
+	 required string SysVersion = 4 [default = ""];
+	 required string Models = 5  [default = ""];
+	 required string Channel = 6 [default = ""];
+	 required string sPlatform = 7 [default = ""];
+	 required string sVersions = 8 [default = ""];
+	 required string Location = 9 [default = ""];
+	 optional string sToken =10;
+	 optional int32 nShopId=13;
+	 optional string sDeviceModel=14;
+	 optional string sGps=15;
+}
+
+// 登陆返回   SUB_REP_LOGON_RESULT
+message Rup_Logon {
+ required int32 nUserID = 1 [default = 0];
+ required int32 nError  = 2 [default = 0];
+  optional string sConfineTime =3 [default = ""];
+  optional string sToken =4;
+  optional string sSkin = 5 [default = ""];
+  optional string sUiType = 6 [default = ""];
+  optional string sVersions =7 [default = ""];
+  optional int32 nLoginCount = 8;
+}
+
+// 帮助信息请求
+message HelpInfoReq {
+    optional int32 nUserID = 1;
+    optional int32 nGameID = 2;
+}
+
+// 帮助信息响应
+message HelpInfoRsp {
+    optional string sUiType = 1;
+    optional string nInfoDetail = 2;
+}
+`;
+
+const blob = new Blob( [protoContent], { type: "text/plain" } );
+const protoUrl = URL.createObjectURL(blob);
+
+protobuf.load(protoUrl, function(error, root)
+{
+    if (error)
+    {
+        console.error("My: 加载 proto 文件有错误 => ", error);
+        return;
+    }
+
+    var user_login_request = root.lookupType("msg.Ruq_Logon");
+    var user_login_response = root.lookupType("msg.Rup_Logon");
+    var help_info_request = root.lookupType("msg.HelpInfoReq");
+    var help_info_response = root.lookupType("msg.HelpInfoRsp");
+
+    const ws = new WebSocket("ws://127.0.0.1:50043");
+    ws.binaryType = "arraybuffer";
+
+    var HEADER_SIZE = 10;
+    
+    // 登录命令
+    var MAIN_CMD_USER_LOGIN = 1;
+    var SUB_CMD_USER_LOGIN = 100;
+    
+    // 帮助信息命令 (根据你的服务器配置调整)
+    var MAIN_CMD_HELP_INFO = 101;
+    var SUB_CMD_HELP_INFO_REQ = 33;
+    var SUB_CMD_HELP_INFO_RSP = 34;
+
+    var loggedInUserId = 0;  // 保存登录后的用户ID
+
+    // 发送消息的通用函数
+    function sendMessage(mainCmd, subCmd, messageType, payload)
+    {
+        const bodyBuffer = messageType.encode( messageType.create(payload) ).finish();
+        const bodyLen = bodyBuffer.length;
+        const packetSize = HEADER_SIZE + bodyLen;
+
+        const buffer = new ArrayBuffer(packetSize);
+        const view = new DataView(buffer);
+
+        view.setUint8(0, 1);                     // ver
+        view.setUint8(1, 0);                     // check
+        view.setUint16(2, packetSize, true);     // packet_size（小端序）
+        view.setUint16(4, mainCmd, true);
+        view.setUint16(6, subCmd, true);
+        view.setUint16(8, bodyLen, true);
+
+        const uint8Array = new Uint8Array(buffer);
+        uint8Array.set(bodyBuffer, HEADER_SIZE);
+
+        ws.send(buffer);
+
+        console.log(`My: 已发送, main_cmd=${mainCmd}, sub_cmd=${subCmd}, 总长度=${packetSize}`);
+    }
+
+    ws.onopen = function open()
+    {
+        console.log("My: WebSocket 已连接");
+
+        // 第一步：先登录
+        console.log("My: 第一步 - 发送登录请求...");
+        var loginPayload = {Accounts: "123123", Password: "123456"};
+        sendMessage(MAIN_CMD_USER_LOGIN, SUB_CMD_USER_LOGIN, user_login_request, loginPayload);
+    };
+
+    ws.onmessage = (event) =>
+    {
+        const arrayBuffer = event.data;
+
+        if (arrayBuffer.byteLength < HEADER_SIZE)
+        {
+            console.error("My: 收到的数据长度不足协议头");
+            return;
+        }
+
+        const view = new DataView(arrayBuffer);
+        const main_cmd = view.getUint16(4, true);
+        const sub_cmd = view.getUint16(6, true);
+        const bodyLen = view.getUint16(8, true);
+
+        console.log(`My: 收到包, main_cmd=${main_cmd}, sub_cmd=${sub_cmd}, body_len=${bodyLen}`);
+
+        const bodyUint8 = new Uint8Array(arrayBuffer, HEADER_SIZE, bodyLen);
+
+        // 处理登录响应
+        if (main_cmd === MAIN_CMD_USER_LOGIN && sub_cmd === SUB_CMD_USER_LOGIN)
+        {
+            try
+            {
+                const message = user_login_response.decode(bodyUint8);
+                console.log("My: 登录响应 => ", message);
+
+                if (message.nUserID > 0)
+                {
+                    loggedInUserId = message.nUserID;
+                    console.log("My: 登录成功! UserID = " + loggedInUserId);
+
+                    // 第二步：登录成功后，发送 HelpInfo 请求
+                    console.log("My: 第二步 - 发送 HelpInfoReq...");
+                    var helpPayload = {
+                        nUserID: loggedInUserId,
+                        nGameID: 1001  // 测试用游戏ID
+                    };
+                    sendMessage(MAIN_CMD_HELP_INFO, SUB_CMD_HELP_INFO_REQ, help_info_request, helpPayload);
+                }
+                else
+                {
+                    console.error("My: 登录失败, nError = " + message.nError);
+                }
+            }
+            catch (e)
+            {
+                console.error("My: 登录响应解码错误 => ", e.message);
+            }
+        }
+        // 处理帮助信息响应
+        else if (main_cmd === MAIN_CMD_HELP_INFO && sub_cmd === SUB_CMD_HELP_INFO_RSP)
+        {
+            try
+            {
+                const message = help_info_response.decode(bodyUint8);
+                console.log("My: ============================================");
+                console.log("My: HelpInfoRsp 响应成功!");
+                console.log("My: sUiType => ", message.sUiType);
+                console.log("My: nInfoDetail => ", message.nInfoDetail);
+                console.log("My: ============================================");
+            }
+            catch (e)
+            {
+                console.error("My: HelpInfoRsp 解码错误 => ", e.message);
+            }
+        }
+        else
+        {
+            console.warn(`My: 未知的指令对 => ${main_cmd}-${sub_cmd}`);
+        }
+    };
+
+    ws.onerror = function error(err)
+    {
+        console.error("My: WebSocket 错误 => ", err);
+    };
+
+    ws.onclose = function close()
+    {
+        console.log("My: WebSocket 连接已关闭");
+    };
+});
+</script>
+
+</body>
+</html>

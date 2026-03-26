@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package pb;
+option go_package = "./pb";
+
+// 统一的响应包装
+message Result {
+  int32 code = 1;      // 状态码：0-成功，其他-错误码
+  string msg = 2;      // 提示信息
+  bytes data = 3;      // 具体的业务数据（序列化后的二进制，可选）
+}
+
+// 错误码枚举
+// 00xxxx (00模块前缀 10、11、12 递增)
+enum ErrorCode {
+  // 0 成功
+  SUCCESS = 0;
+
+  // ==========================================
+  // 00 - 系统错误码 (00xxxx)
+  // ==========================================
+  SYSTEM_INTERNAL_ERROR = 500;       // 系统内部错误
+  SYSTEM_INVALID_PARAMS = 400;       // 参数错误
+  SYSTEM_RPC_CALL_ERROR = 10001;     // rpc 调用失败
+  SYSTEM_DB_MYSQL_ERROR = 10002;     // mysql 异常
+
+  // ==========================================
+  // 10 - 登陆错误码 (10xxxx)
+  // ==========================================
+  LOGIN_AUTH_FAILED        = 100001;  // 10-0001 认证失败
+  LOGIN_USER_NOT_FOUND     = 100002;  // 10-0002 用戶不存在
+  LOGIN_PASSWORD_WRONG     = 100003;  // 10-0003 密码错误
+  LOGIN_TOKEN_EXPIRED      = 100004;  // 10-0004 登录过期
+  LOGIN_USER_BANNED        = 100005;  // 账号被封禁 (对应原 Lua 中的 Code 3)
+  LOGIN_IP_BANNED          = 100006;  // IP 地址被封禁 (对应原 Lua 中的 Code 100)
+  LOGIN_GPS_BANNED         = 100007;  // GPS 区域封禁 (对应原 Lua 中的 Code 101)
+  LOGIN_REG_FAILED         = 100008;  // 自动注册失败 (存储过程返回非1)
+  LOGIN_ACCOUNT_EXISTS     = 100009;  // 账号已存在 (注册时冲突)
+  LOGIN_DEVICE_CONFLICT    = 100010;  // 账号在其他设备登录 (顶号)
+  LOGIN_CHANNEL_MISMATCH   = 100011;  // 渠道不匹配或非法渠道
+  LOGIN_SESSION_INVALID    = 100012;  // 会话非法或已断开
+
+  // ==========================================
+  // 11 - 用户错误码 (11xxxx)
+  // ==========================================
+  USER_QUERY_FAILED  = 110001;  // 11-0001 用户查询失败
+}

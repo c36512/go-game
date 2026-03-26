@@ -1,0 +1,63 @@
+server:
+  host: "0.0.0.0"
+  port: 8080
+
+websocket:
+  maxMessageSize: 1024
+  readBufferSize: 1024
+  writeBufferSize: 1024
+
+heartbeat:
+  interval: 1000
+  timeout: 3000000
+
+worker:
+  #工作队列数量，如果阻塞请求多，这个数值可以适当增加
+  poolSize: 12
+  #队列大小
+  queueSize: 2048
+
+rate_limit:
+    rate: 10000000000
+    burst: 10000000000
+
+ip_limiter:
+  rate: 10000000000
+  burst: 10000000000
+
+gorm:
+  user: root
+  password: MyP@ssw0rd2024
+  address: 10.0.2.15:3306
+  database: niuniu
+  config: charset=utf8mb4&parseTime=True&loc=Local
+  logLevel: 4
+  maxOpenConn: 50
+  maxIdleConn: 10
+  maxLifetime: 3600 #sec
+  enabled : true
+
+log:
+  level: -1
+  console: true
+  #filename: logs/app.log
+
+pprof:
+  port: 0
+
+web:
+  addr : 0.0.0.0:8667
+
+game:
+  enable_dispatch : true
+  keep_sit_time : 120 #离桌留座的时间（秒）
+
+backends:
+  - name: niuniu01
+    addr: 0.0.0.0:6668
+
+redis:
+  host: "0.0.0.0"
+  port: 18001
+  password: "123456"
+  db : 1
