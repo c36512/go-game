@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket 客户端 - 优雅版</title>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --gray: #6b7280;
+            --light: #f8fafc;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: linear-gradient(to bottom, #f0f9ff, #e0f2fe); color: #1e293b; line-height: 1.6; min-height: 100vh; padding: 20px 0; }
+        .container { max-width: 1280px; margin: 0 auto; background: transparent; }
+
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.3);
+            margin-bottom: 30px;
+        }
+        h1 { font-size: 32px; margin-bottom: 12px; font-weight: 700; }
+        header p { font-size: 18px; opacity: 0.95; }
+
+        .panel {
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+            margin-bottom: 24px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .panel:hover { box-shadow: 0 12px 35px rgba(0,0,0,0.12); }
+
+        .panel-header {
+            background: linear-gradient(to right, var(--primary), #818cf8);
+            color: white;
+            padding: 18px 28px;
+            font-size: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .panel-body { padding: 28px; }
+
+        .control-group {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        label {
+            min-width: 160px;
+            font-weight: 600;
+            color: #374151;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        input, select, textarea {
+            flex: 1;
+            min-width: 280px;
+            padding: 12px 16px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+            background: #fcfcfd;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(99,102,241,0.15);
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(99,102,241,0.3); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #059669; transform: translateY(-2px); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-secondary { background: #e2e8f0; color: #475569; }
+        .btn-secondary:hover { background: #cbd5e1; }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-weight: 600;
+            gap: 10px;
+        }
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .status-disconnected { background: #fee2e2; color: #991b1b; }
+        .status-disconnected .status-dot { background: #ef4444; }
+        .status-connecting { background: #fef3c7; color: #92400e; }
+        .status-connecting .status-dot { background: var(--warning); }
+        .status-connected { background: #d1fae5; color: #065f46; }
+        .status-connected .status-dot { background: var(--success); }
+
+        .connection-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8fafc;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px dashed #cbd5e1;
+        }
+        .info-label { color: #64748b; font-weight: 600; }
+        .info-value { color: #1e293b; font-family: 'Courier New', monospace; font-weight: 500; }
+
+        .proto-only {
+            background: linear-gradient(to right, #eef2ff, #e0e7ff);
+            border-radius: 14px;
+            padding: 24px;
+            margin: 24px 0;
+            border-left: 6px solid var(--primary);
+        }
+
+        .quick-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+        }
+
+        .log-container {
+            height: 480px;
+            overflow-y: auto;
+            background: #1e1e1e;
+            color: #e0e0e0;
+            border-radius: 12px;
+            padding: 16px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13.5px;
+            line-height: 1.6;
+        }
+        .log-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .log-container::-webkit-scrollbar-track {
+            background: #2d2d2d;
+            border-radius: 10px;
+        }
+        .log-container::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 10px;
+        }
+        .log-entry {
+            margin-bottom: 12px;
+            display: flex;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .log-time { color: #94a3b8; min-width: 80px; font-size: 12px; }
+        .log-type {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: bold;
+            min-width: 70px;
+            text-align: center;
+        }
+        .log-type-info { background: #0369a1; }
+        .log-type-success { background: #15803d; }
+        .log-type-error { background: #b91c1c; }
+        .log-type-send { background: #7c3aed; }
+        .log-type-receive { background: #0d9488; }
+        .log-content { flex: 1; white-space: pre-wrap; word-break: break-all; }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 768px) {
+            .control-group { flex-direction: column; align-items: stretch; }
+            label { min-width: auto; }
+            input, select, textarea { min-width: auto; }
+            .connection-info { grid-template-columns: 1fr; }
+            header { padding: 30px 20px; }
+            h1 { font-size: 28px; }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.5/dist/protobuf.min.js"></script>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1><i class="fas fa-plug"></i> WebSocket 客户端</h1>
+        <p>支持 JSON / Protobuf · 服务名与方法名自由配置 · 优雅交互体验</p>
+    </header>
+
+    <!-- 连接配置面板 -->
+    <div class="panel">
+        <div class="panel-header">
+            <i class="fas fa-network-wired"></i> 连接配置
+        </div>
+        <div class="panel-body">
+            <div class="control-group">
+                <label><i class="fas fa-server"></i> 服务器地址</label>
+                <input type="text" id="serverUrl" value="ws://localhost:3653/ws" placeholder="ws://your-server.com/ws">
+            </div>
+            <div class="control-group">
+                <label><i class="fas fa-key"></i> Token</label>
+                <input
+                        type="text"
+                        id="authToken"
+                        placeholder="例如: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                >
+            </div>
+            <div class="control-group">
+                <label><i class="fas fa-code"></i> 协议类型</label>
+                <select id="protocol" onchange="toggleProtoConfig()">
+                    <option value="json">JSON</option>
+                    <option value="protobuf">Protobuf</option>
+                </select>
+            </div>
+
+            <!-- Protobuf 专属配置 -->
+            <div id="protoOnlyConfig" class="proto-only hidden">
+                <h3 style="margin-bottom:18px; color:#4f46e5; display:flex; align-items:center; gap:10px;">
+                    <i class="fas fa-box-archive"></i> Protobuf 配置
+                </h3>
+
+                <div class="control-group">
+                    <label><i class="fas fa-file-code"></i> Proto 文件路径</label>
+                    <input type="text" id="protoFilePath" value="http://localhost:8085/protocol/proto/Logon.proto" placeholder="http://localhost:8080/proto/xxx.proto">
+                </div>
+
+                <div class="control-group">
+                    <label><i class="fas fa-arrow-up"></i> 请求消息类型</label>
+                    <select id="requestMessageType">
+                        <option value="">-- 先加载 Proto 文件 --</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label><i class="fas fa-arrow-down"></i> 响应消息类型（可选）</label>
+                    <select id="responseMessageType">
+                        <option value="">-- 不指定（显示原始） --</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <button class="btn-secondary" onclick="loadProtoFile()">
+                        <i class="fas fa-download"></i> 加载 Proto 文件
+                    </button>
+                    <span id="protoLoadStatus" style="font-weight:600; color:#64748b;">未加载</span>
+                </div>
+            </div>
+
+            <!-- 服务名与方法名 -->
+            <div class="control-group" style="margin-top:24px; padding-top:20px; border-top:1px solid #e2e8f0;">
+                <div style="flex:1;">
+                    <label><i class="fas fa-cogs"></i> 服务名 (Service)</label>
+                    <input type="text" id="serviceName" value="Login" placeholder="例如: AuthService">
+                </div>
+                <div style="flex:1;">
+                    <label><i class="fas fa-function"></i> 方法名 (Method)</label>
+                    <input type="text" id="methodName" value="Login_Logon" placeholder="例如: Login">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label><i class="fas fa-circle-info"></i> 连接状态</label>
+                <span id="connectionStatus" class="status status-disconnected">
+                    <span class="status-dot"></span>
+                    <span id="statusText">未连接</span>
+                </span>
+            </div>
+
+            <div class="control-group">
+                <button id="connectBtn" class="btn-primary" onclick="toggleConnection()">
+                    <i class="fas fa-plug-circle-bolt"></i> 连接服务器
+                </button>
+                <button id="disconnectBtn" class="btn-danger hidden" onclick="disconnect()">
+                    <i class="fas fa-plug-circle-exclamation"></i> 断开连接
+                </button>
+                <button id="authBtn" class="btn-success hidden" onclick="sendAuth()">
+                    <i class="fas fa-key"></i> 认证连接
+                </button>
+                <button class="btn-secondary" onclick="testProtocol()">
+                    <i class="fas fa-vial"></i> 本地测试编码/解码
+                </button>
+            </div>
+
+            <div id="connectionInfo" class="connection-info hidden">
+                <div class="info-item"><span class="info-label">服务器地址</span><span class="info-value" id="infoUrl">-</span></div>
+                <div class="info-item"><span class="info-label">协议类型</span><span class="info-value" id="infoProtocol">-</span></div>
+                <div class="info-item"><span class="info-label">Service / Method</span><span class="info-value" id="infoServiceMethod">-</span></div>
+                <div class="info-item"><span class="info-label">连接状态</span><span class="info-value" id="infoStatus">-</span></div>
+                <div class="info-item"><span class="info-label">发送消息</span><span class="info-value" id="infoSent">0</span></div>
+                <div class="info-item"><span class="info-label">接收消息</span><span class="info-value" id="infoReceived">0</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 发送消息面板 -->
+    <div id="messagePanel" class="panel hidden">
+        <div class="panel-header">
+            <i class="fas fa-paper-plane"></i> 发送消息
+        </div>
+        <div class="panel-body">
+            <div class="control-group">
+                <label><i class="fas fa-edit"></i> 消息内容（JSON）</label>
+                <textarea id="messageContent" rows="14" placeholder="输入 JSON 格式的消息内容&#10;按 Enter 发送，Shift+Enter 换行"></textarea>
+            </div>
+
+            <div class="quick-actions">
+                <button class="btn-success" onclick="sendMessage()">
+                    <i class="fas fa-paper-plane"></i> 发送消息
+                </button>
+                <button id="btnGenerateTemplate" class="btn-secondary hidden" onclick="generateTemplate()">
+                    <i class="fas fa-wand-magic-sparkles"></i> 生成默认模板
+                </button>
+                <button class="btn-secondary" onclick="showProtoFields()">
+                    <i class="fas fa-list-ul"></i> 查看字段信息
+                </button>
+                <button class="btn-secondary" onclick="clearLog()">
+                    <i class="fas fa-broom"></i> 清空日志
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 日志面板 -->
+    <div class="panel">
+        <div class="panel-header">
+            <i class="fas fa-terminal"></i> 日志输出
+        </div>
+        <div class="panel-body" style="padding:0;">
+            <div class="log-container" id="logContainer">
+                <div class="log-entry">
+                    <span class="log-time">-</span>
+                    <span class="log-type log-type-info">INFO</span>
+                    <span class="log-content">客户端已就绪，等待连接...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==================== 全局变量 ====================
+    let ws = null;
+    let messageCount = 0;
+    let receiveCount = 0;
+    let root = null;
+    let protoLoaded = false;
+    let allMessageTypes = [];
+
+    // ==================== UI 辅助 ====================
+    function updateStatus(status, text) {
+        const el = document.getElementById('connectionStatus');
+        const txt = document.getElementById('statusText');
+        el.className = 'status status-' + status;
+        txt.textContent = text;
+    }
+
+    function addLog(type, content) {
+        const container = document.getElementById('logContainer');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        const now = new Date();
+        const time = now.toLocaleTimeString('zh-CN', { hour12: false });
+        const typeClass = 'log-type log-type-' + type.toLowerCase();
+        entry.innerHTML = `<span class="log-time">${time}</span><span class="${typeClass}">${type.toUpperCase()}</span><span class="log-content">${escapeHtml(content)}</span>`;
+        container.appendChild(entry);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function toggleProtoConfig() {
+        const isProto = document.getElementById('protocol').value === 'protobuf';
+        document.getElementById('protoOnlyConfig').classList.toggle('hidden', !isProto);
+        document.getElementById('btnGenerateTemplate').classList.toggle('hidden', !isProto);
+    }
+
+    // ==================== Protobuf 加载 ====================
+    async function loadProtoFile() {
+        const filePath = document.getElementById('protoFilePath').value.trim();
+        const statusEl = document.getElementById('protoLoadStatus');
+
+        if (!filePath) return alert('请填写 Proto 文件地址');
+
+        try {
+            statusEl.textContent = '加载中...';
+            statusEl.style.color = '#f59e0b';
+            addLog('info', `正在加载 Proto 文件: ${filePath}`);
+
+            const res = await fetch(filePath);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const text = await res.text();
+
+            const parsed = protobuf.parse(text, { keepCase: true, alternateCommentMode: true });
+            root = parsed.root;
+            protoLoaded = true;
+
+            allMessageTypes = [];
+            const collect = (ns) => {
+                ns.nestedArray.forEach(item => {
+                    if (item instanceof protobuf.Type) allMessageTypes.push(item.fullName.replace(/^\./, ''));
+                    else if (item instanceof protobuf.Namespace) collect(item);
+                });
+            };
+            collect(root);
+
+            const reqSel = document.getElementById('requestMessageType');
+            const respSel = document.getElementById('responseMessageType');
+            reqSel.innerHTML = '<option value="">-- 请选择请求类型 --</option>';
+            respSel.innerHTML = '<option value="">-- 不指定（显示原始） --</option>';
+
+            allMessageTypes.forEach(name => {
+                reqSel.add(new Option(name, name));
+                respSel.add(new Option(name, name));
+            });
+
+            statusEl.textContent = `成功（${allMessageTypes.length} 类型）`;
+            statusEl.style.color = '#10b981';
+            addLog('success', `Proto 加载成功，发现 ${allMessageTypes.length} 个消息类型`);
+
+            const likely = allMessageTypes.find(t => /Req|Ruq|Request/i.test(t)) || allMessageTypes[0];
+            if (likely) {
+                reqSel.value = likely;
+                addLog('info', `自动选择请求类型: ${likely}`);
+            }
+        } catch (e) {
+            protoLoaded = false;
+            statusEl.textContent = '加载失败';
+            statusEl.style.color = '#ef4444';
+            addLog('error', 'Proto 加载失败: ' + e.message);
+            alert(e.message);
+        }
+    }
+
+    // ==================== 生成模板 / 查看字段 ====================
+    function generateTemplate() {
+        if (!protoLoaded || !document.getElementById('requestMessageType').value) {
+            return alert('请先加载 Proto 并选择请求消息类型');
+        }
+        const name = document.getElementById('requestMessageType').value;
+        try {
+            const Type = root.lookupType(name);
+            const tmpl = {};
+            Object.values(Type.fields).forEach(f => {
+                if (f.defaultValue !== undefined) tmpl[f.name] = f.defaultValue;
+                else if (f.repeated) tmpl[f.name] = [];
+                else tmpl[f.name] = { string: '', int32: 0, int64: 0, bool: false }[f.type] ?? null;
+            });
+            document.getElementById('messageContent').value = JSON.stringify(tmpl, null, 2);
+            addLog('info', `已生成 ${name} 的默认模板`);
+        } catch (e) {
+            addLog('error', '模板生成失败: ' + e.message);
+        }
+    }
+
+    function showProtoFields() {
+        const name = document.getElementById('requestMessageType').value || document.getElementById('responseMessageType').value;
+        if (!protoLoaded || !name) return alert('请先选择一个消息类型');
+        try {
+            const Type = root.lookupType(name);
+            let info = `=== ${Type.fullName} 字段信息 ===\n\n`;
+            Object.entries(Type.fields).forEach(([k, f]) => {
+                const rule = f.rule || (f.required ? 'required' : 'optional');
+                const def = f.defaultValue !== undefined ? ` [默认: ${JSON.stringify(f.defaultValue)}]` : '';
+                info += `${f.id}: ${rule} ${f.type} ${k}${def}\n`;
+            });
+            addLog('info', info);
+        } catch (e) {
+            addLog('error', e.message);
+        }
+    }
+
+    // ==================== 编码与解码（保持原有逻辑不变）===================
+    function encodeLengthPrefix(jsonObj) {
+        const protocol = document.getElementById('protocol').value;
+        const service = document.getElementById('serviceName').value.trim() || 'Default';
+        const method  = document.getElementById('methodName').value.trim()  || 'Default';
+
+        let bodyBytes;
+        const msgType = protocol === 'protobuf' ? 2 : 1;
+
+        if (protocol === 'protobuf' && protoLoaded) {
+            const reqType = document.getElementById('requestMessageType').value;
+            if (!reqType) throw new Error('Protobuf 模式必须选择请求消息类型');
+            const Type = root.lookupType(reqType);
+            const err = Type.verify(jsonObj);
+            if (err) throw new Error('字段验证失败: ' + err);
+            bodyBytes = Type.encode(Type.create(jsonObj)).finish();
+        } else {
+            bodyBytes = new TextEncoder().encode(JSON.stringify(jsonObj));
+        }
+
+        const enc = new TextEncoder();
+        const svcBytes = enc.encode(service);
+        const mtdBytes = enc.encode(method);
+
+        const payloadLen = 1 + 1 + svcBytes.length + mtdBytes.length + 4 + bodyBytes.length;
+        const totalLen = 10 + payloadLen;
+
+        const buf = new Uint8Array(totalLen);
+        let off = 0;
+
+        buf[off++] = 0xAB; buf[off++] = 0xCD;
+        buf[off++] = 1; buf[off++] = msgType;
+        buf[off++] = 0; buf[off++] = 0;
+        buf[off++] = (payloadLen >> 24) & 0xFF;
+        buf[off++] = (payloadLen >> 16) & 0xFF;
+        buf[off++] = (payloadLen >> 8)  & 0xFF;
+        buf[off++] = payloadLen & 0xFF;
+
+        buf[off++] = svcBytes.length;
+        buf[off++] = mtdBytes.length;
+        buf.set(svcBytes, off); off += svcBytes.length;
+        buf.set(mtdBytes, off); off += mtdBytes.length;
+
+        buf[off++] = (bodyBytes.length >> 24) & 0xFF;
+        buf[off++] = (bodyBytes.length >> 16) & 0xFF;
+        buf[off++] = (bodyBytes.length >> 8)  & 0xFF;
+        buf[off++] = bodyBytes.length & 0xFF;
+        buf.set(bodyBytes, off);
+
+        return buf;
+    }
+
+    function decodeLengthPrefix(ab) {
+        const u8 = new Uint8Array(ab);
+        if (u8.length < 10) return '数据包过短';
+
+        let off = 0;
+        if (u8[off++] !== 0xAB || u8[off++] !== 0xCD) return 'Magic 校验失败';
+
+        const version = u8[off++];
+        const msgType = u8[off++];
+        off += 2;
+
+        const payloadLen = (u8[off++] << 24) | (u8[off++] << 16) | (u8[off++] << 8) | u8[off++];
+        const svcLen = u8[off++];
+        const mtdLen = u8[off++];
+
+        const service = new TextDecoder().decode(u8.slice(off, off + svcLen)); off += svcLen;
+        const method  = new TextDecoder().decode(u8.slice(off, off + mtdLen)); off += mtdLen;
+
+        const bodyLen = (u8[off++] << 24) | (u8[off++] << 16) | (u8[off++] << 8) | u8[off++];
+        const body = u8.slice(off, off + bodyLen);
+
+        let bodyStr = '';
+        if (document.getElementById('protocol').value === 'protobuf' && protoLoaded) {
+            const respType = document.getElementById('responseMessageType').value;
+            if (respType) {
+                try {
+                    const Type = root.lookupType(respType);
+                    const msg = Type.decode(body);
+                    bodyStr = JSON.stringify(Type.toObject(msg, { longs: String, enums: String, bytes: String, defaults: true }), null, 2);
+                } catch (e) {
+                    bodyStr = `[解码失败] ${e.message}\nHex: ${Array.from(body).map(b=>b.toString(16).padStart(2,'0')).join(' ')}`;
+                }
+            }
+        }
+        if (!bodyStr) {
+            try {
+                bodyStr = JSON.stringify(JSON.parse(new TextDecoder().decode(body)), null, 2);
+            } catch {
+                bodyStr = '原始字节: ' + Array.from(body).map(b=>b.toString(16).padStart(2,'0')).join(' ');
+            }
+        }
+
+        return `Service: ${service}\nMethod: ${method}\n\nBody:\n${bodyStr}`;
+    }
+
+    // ==================== WebSocket 连接管理 ====================
+    function toggleConnection() {
+        ws && ws.readyState === WebSocket.OPEN ? disconnect() : connect();
+    }
+
+    function connect() {
+        const url = document.getElementById('serverUrl').value.trim();
+        const proto = document.getElementById('protocol').value;
+        // const token = document.getElementById('authToken').value.trim();
+        // if (!token) {
+        //     return alert('请先填写 Token');
+        // }
+
+        if (!url) return alert('请填写服务器地址');
+        if (proto === 'protobuf' && !protoLoaded) return alert('Protobuf 模式需先加载 Proto 文件');
+
+        updateStatus('connecting', '连接中...');
+        addLog('info', `正在连接 ${url}（${proto.toUpperCase()}）`);
+
+        ws = new WebSocket(url, proto);
+
+        ws.binaryType = 'arraybuffer';
+
+        ws.onopen = () => {
+            updateStatus('connected', '已连接');
+            document.getElementById('connectBtn').classList.add('hidden');
+            document.getElementById('disconnectBtn').classList.remove('hidden');
+            document.getElementById('messagePanel').classList.remove('hidden');
+            document.getElementById('connectionInfo').classList.remove('hidden');
+
+            document.getElementById('infoUrl').textContent = url;
+            document.getElementById('infoProtocol').textContent = proto.toUpperCase();
+            document.getElementById('infoServiceMethod').textContent =
+                `${document.getElementById('serviceName').value || 'Default'}/${document.getElementById('methodName').value || 'Default'}`;
+            document.getElementById('infoStatus').textContent = '已连接';
+            addLog('success', 'WebSocket 连接成功！');
+            document.getElementById('authBtn').classList.remove('hidden');
+        };
+
+        ws.onmessage = ev => {
+            receiveCount++;
+            document.getElementById('infoReceived').textContent = receiveCount;
+            if (ev.data instanceof ArrayBuffer) {
+                const decodedText = decodeLengthPrefix(ev.data);
+                addLog('receive', decodedText);
+
+                // --- 新增：解析认证状态逻辑 ---
+                // 从解码后的文本中尝试提取 Body 部分的 JSON
+                const bodyMatch = decodedText.match(/Body:\n([\s\S]*)/);
+                if (bodyMatch && bodyMatch[1]) {
+                    try {
+                        const responseObj = JSON.parse(bodyMatch[1]);
+                        // 判断是否为认证成功消息
+                        if (responseObj.code === 0) {
+                            const authBtn = document.getElementById('authBtn');
+                            authBtn.innerHTML = '<i class="fas fa-check-circle"></i> 认证成功';
+                            authBtn.className = 'btn-success'; // 保持绿色
+                            authBtn.disabled = true; // 禁用按钮防止重复点击
+                            addLog('success', '检测到业务认证成功标识！');
+                        }
+                    } catch (e) {
+                        // 非 JSON 内容，忽略即可
+                    }
+                }
+            } else {
+                addLog('receive', ev.data);
+            }
+        };
+
+        ws.onclose = e => {
+            updateStatus('disconnected', '已断开');
+            document.getElementById('connectBtn').classList.remove('hidden');
+            document.getElementById('disconnectBtn').classList.add('hidden');
+            document.getElementById('messagePanel').classList.add('hidden');
+            addLog('error', `连接关闭 [代码: ${e.code}] ${e.reason}`);
+            ws = null;
+
+            const authBtn = document.getElementById('authBtn');
+            authBtn.classList.add('hidden');
+            authBtn.innerHTML = '<i class="fas fa-key"></i> 认证连接';
+            authBtn.disabled = false;
+        };
+
+        ws.onerror = () => addLog('error', 'WebSocket 发生错误');
+    }
+
+    function disconnect() { if (ws) ws.close(); }
+
+    // ==================== 发送与测试 ====================
+    function sendMessage() {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return alert('请先连接服务器');
+
+        const txt = document.getElementById('messageContent').value.trim();
+        if (!txt) return alert('请输入消息内容');
+
+        let obj;
+        try { obj = JSON.parse(txt); } catch (e) { return alert('JSON 格式错误: ' + e.message); }
+
+        try {
+            const data = encodeLengthPrefix(obj);
+            ws.send(data);
+            messageCount++;
+            document.getElementById('infoSent').textContent = messageCount;
+            addLog('send', `发送成功 → ${document.getElementById('serviceName').value || 'Default'}.${document.getElementById('methodName').value || 'Default'}\n${txt.substring(0,300)}${txt.length>300?'...':''}`);
+        } catch (e) {
+            addLog('error', '编码/发送失败: ' + e.message);
+            alert(e.message);
+        }
+    }
+
+    function testProtocol() {
+        const txt = document.getElementById('messageContent').value.trim() || '{"test":1}';
+        let obj;
+        try { obj = JSON.parse(txt); } catch { obj = {test:1}; }
+
+        try {
+            const enc = encodeLengthPrefix(obj);
+            const dec = decodeLengthPrefix(enc.buffer);
+            addLog('success', `本地编解码测试成功（${enc.length} 字节）\n${dec}`);
+        } catch (e) {
+            addLog('error', '本地测试失败: ' + e.message);
+        }
+    }
+
+    function clearLog() {
+        document.getElementById('logContainer').innerHTML = `<div class="log-entry"><span class="log-time">-</span><span class="log-type log-type-info">INFO</span><span class="log-content">日志已清空</span></div>`;
+    }
+
+    function sendAuth() {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            return alert('尚未连接 WebSocket');
+        }
+
+        const token = document.getElementById('authToken').value.trim();
+        if (!token) {
+            return alert('请填写 Token');
+        }
+
+        // ===== 强制 JSON 协议 Auth 包 =====
+        const authObj = {
+            token: token
+        };
+
+        const enc = new TextEncoder();
+        const bodyBytes = enc.encode(JSON.stringify(authObj));
+
+        const service = 'Login';
+        const method  = 'Auth';
+
+        const svcBytes = enc.encode(service);
+        const mtdBytes = enc.encode(method);
+
+        const payloadLen = 1 + 1 + svcBytes.length + mtdBytes.length + 4 + bodyBytes.length;
+        const buf = new Uint8Array(10 + payloadLen);
+        let o = 0;
+
+        // ===== 协议头（与你 Gate 完全一致）=====
+        buf[o++] = 0xAB; buf[o++] = 0xCD; // magic
+        buf[o++] = 1;                    // version
+        buf[o++] = 1;                    // msgType = JSON
+        buf[o++] = 0; buf[o++] = 0;       // flags
+
+        buf[o++] = payloadLen >>> 24;
+        buf[o++] = payloadLen >>> 16;
+        buf[o++] = payloadLen >>> 8;
+        buf[o++] = payloadLen;
+
+        buf[o++] = svcBytes.length;
+        buf[o++] = mtdBytes.length;
+
+        buf.set(svcBytes, o); o += svcBytes.length;
+        buf.set(mtdBytes, o); o += mtdBytes.length;
+
+        buf[o++] = bodyBytes.length >>> 24;
+        buf[o++] = bodyBytes.length >>> 16;
+        buf[o++] = bodyBytes.length >>> 8;
+        buf[o++] = bodyBytes.length;
+
+        buf.set(bodyBytes, o);
+
+        ws.send(buf);
+
+        addLog(
+            'send',
+            `发送认证包 Login.Auth\n${JSON.stringify(authObj, null, 2)}`
+        );
+    }
+
+
+    // ==================== 初始化 ====================
+    document.getElementById('messageContent').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    toggleProtoConfig();
+</script>
+</body>
+</html>

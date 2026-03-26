@@ -31,15 +31,3 @@ func RandUuidString() string {
 	id, _ := uuid.NewUUID()
 	return id.String()
 }
-
-func RandUpperAlphaNum(n int) string {
-	const charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-	b := make([]byte, n)
-	if _, err := cryrand.Read(b); err != nil {
-		return ""
-	}
-	for i := range b {
-		b[i] = charset[b[i]%byte(len(charset))]
-	}
-	return string(b)
-}

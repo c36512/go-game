@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/liangdas/mqantserver/utils"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -34,12 +33,6 @@ type SessionPacket struct {
 	Timestamp time.Time
 }
 
-type SessionMsg struct {
-	Session   Session
-	Msg       proto.Message
-	Timestamp time.Time
-}
-
 type MsgHandler func(Session, proto.Message)
 
 type MsgHandlerInfo struct {
@@ -60,13 +53,9 @@ func NewMsgHandlerMgr() *MsgHandlerMgr {
 }
 
 func (mgr *MsgHandlerMgr) Register(m, s uint16, msg proto.Message, h MsgHandler) {
-	tp := reflect.TypeOf(msg).Elem()
-	utils.NPool.Register(tp.Name(), func() any {
-		return reflect.New(tp).Interface()
-	})
 	mgr.handlers[key(m, s)] = &MsgHandlerInfo{
 		handler: h,
-		msgType: tp,
+		msgType: reflect.TypeOf(msg).Elem(),
 	}
 }
 
@@ -77,8 +66,7 @@ func (mgr *MsgHandlerMgr) RegisterNeedLoginCmd(mainCmd, subCmd uint16) {
 // 如果消息处理程序不存在，那么返回false
 func (mgr *MsgHandlerMgr) Dispatch(sess Session, pkt Packet) bool {
 	if h, ok := mgr.handlers[key(pkt.GetMainCmd(), pkt.GetSubCmd())]; ok {
-		v := utils.NPool.Get(h.msgType.Name())
-		msg := v.(proto.Message)
+		msg := reflect.New(h.msgType).Interface()
 		proto.Unmarshal(pkt.GetBody(), msg.(proto.Message))
 		h.handler(sess, msg.(proto.Message))
 		return true

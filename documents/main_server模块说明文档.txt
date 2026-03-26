@@ -2,59 +2,46 @@
 Golang 1.25.5
 
 Windows =>
-cd NewGameServer\main_server\src\server
+cd NewGameServer\server\main_server\src\server
 go install server
-go build -o ..\..\bin\server.exe main.go
-
-Ubuntu =>
-cd NewGameServer/main_server/src/server
-go mod tidy
-go build -o ../../bin/server main.go
+go build -o ../../bin/server.exe main.go
 
 二、运行
 Windows =>
-// 修改配置文件 ..\..\bin\conf\server.json
-cd NewGameServer\main_server\bin
+cd NewGameServer\server\main_server\bin
 server.exe
-
-Ubuntu =>
-// 修改配置文件
-vim ../../bin/conf/server.json
-cd NewGameServer/main_server/bin
-./server
 
 三、应用 Protobuf
 1.
-NewGameServer\main_server\src\server\protos 目录，创建 .proto 协议文件，例如 server_protos.proto =>
+NewGameServer\protocol\proto\main_server 目录，创建 .proto 协议文件，例如 test.proto =>
 
 syntax = "proto2";
-package main_server;
+package msg;
 
-// Test
-message Test
+message Test 
 {
 	optional string text = 1;
 }
 
 2.
-编译协议文件，生成代码文件，输出路径为 NewGameServer\main_server\src\server\msg ，
-比如要得到代码文件 NewGameServer\main_server\src\server\msg\server_protos.pb.go ，执行以下命令 =>
-protoc --go_out=../msg --go_opt=paths=source_relative --go_opt=Mserver_protos.proto=./msg server_protos.proto
+编译文件到 NewGameServer\server\main_server\src\server\msg 目录，
+比如 NewGameServer\server\main_server\src\server\msg\test.pb.go =>
+protoc --go_out=../../../server/main_server/src/server/msg --go_opt=paths=source_relative --go_opt=Mtest.proto=./msg test.proto
 
 3.
-NewGameServer\main_server\src\server\msg\msg.go 程序文件，注册 Protobuf 消息 =>
+NewGameServer\server\main_server\src\server\msg\msg.go 程序文件，注册 Protobuf 消息 =>
 Processor.Register(&Test{})
 
 4.
-NewGameServer\main_server\src\server\gate\router.go 程序文件，指定消息路由到 lobby 模块 =>
+NewGameServer\server\main_server\src\server\gate\router.go 程序文件，指定消息路由到 lobby 模块 =>
 msg.Processor.SetRouter(&msg.Test{}, lobby.ChanRPC)
 
 5.
-NewGameServer\main_server\src\server\lobby\internal\handler.go 程序文件，向当前模块注册消息的处理函数 =>
+NewGameServer\server\main_server\src\server\lobby\internal\handler.go 程序文件，向当前模块注册消息的处理函数 =>
 handler(&msg.Test{}, handleTest)
 
 6.
-NewGameServer\main_server\src\server\lobby\internal\handler.go 程序文件，实现消息的处理函数 =>
+NewGameServer\server\main_server\src\server\lobby\internal\handler.go 程序文件，实现消息的处理函数 =>
 func handleTest(args []interface{})
 
 7.

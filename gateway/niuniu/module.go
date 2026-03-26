@@ -1,8 +1,6 @@
 package niuniu
 
 import (
-	"time"
-
 	"github.com/liangdas/mqantserver/gateway/network"
 	"github.com/liangdas/mqantserver/gateway/router"
 	"github.com/liangdas/mqantserver/internal/handler"
@@ -44,10 +42,8 @@ func OnInit() {
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_CARD_DISPATCH_REQ), onCardDispatch)
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_CREATE_ROOM_REQ), onCreateRoomReq)
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_JOIN_REQ), onJoinReq)
-	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_HEARTBEAT_REQ), onHeartBeatReq)
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_LEAVE_REQ), onRoomMsg)
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_SIT_REQ), onRoomMsg)
-	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_KEEP_SIT_REQ), onRoomMsg)
 	//router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_READY_REQ), onRoomMsg)
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_BET_REQ), onRoomMsg)
 	router.Register(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_BET_PREV_REQ), onRoomMsg)
@@ -71,11 +67,6 @@ func VerifyToken(token string) (int64, bool) {
 	return 10001, true
 }
 
-func onHeartBeatReq(s *network.ClientSession, pkt *handler.NetPacket) {
-	s.Send(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_HEARTBEAT_RSP), []byte{})
-	s.LastPing = time.Now().Unix()
-}
-
 func onJoinReq(s *network.ClientSession, pkt *handler.NetPacket) {
 	req := utils.NPool.Get("pb.JoinReq").(*pb.JoinReq)
 	err := proto.Unmarshal(pkt.Body, req)
@@ -90,6 +81,15 @@ func onJoinReq(s *network.ClientSession, pkt *handler.NetPacket) {
 	}
 
 	network.BindUser(s, req.Uid)
+
+	/*-----------------
+	ctx, _ := context.WithTimeout(context.Background(), time.Second*3)
+	name, err := redisGame.Get(ctx, redis.GetNiuNiuRoomKey(req.RoomId))
+	if err != nil {
+		return
+	}
+	router.SendToBackend(name, req.Uid, pkt)
+	-----------------*/
 
 	roomMgr.join(&network.SessionPacket{
 		Session:   s,

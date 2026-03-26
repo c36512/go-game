@@ -54,7 +54,7 @@ protobuf.load(protoUrl, function(error, root)    // 加载 proto 文件
     ws.binaryType = "arraybuffer";    // 或 blob
 
     var HEADER_SIZE = 8;    // 只有 8 字节头 => 心跳包
-    var MAIN_CMD_TEST = 1;    // 直接定义业务指令，对应 Go 服务器端的 cmd_configs[0] = {1, 11}
+    var MAIN_CMD_TEST = 1;    // 直接定义业务指令，对应 Go 服务器端的 cmdConfigs[0] = {1, 11}
 		var SUB_CMD_TEST = 11;
 		var MAIN_CMD_MY_REQUEST = 0;
 		var SUB_CMD_MY_REQUEST = 0;

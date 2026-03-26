@@ -1,0 +1,13 @@
+{
+  "log":{
+    "level": "debug"
+  },
+  "mysql": "root:root@123@tcp(127.0.0.1:3306)/accounts?charset=utf8mb4&parseTime=True&loc=Local",
+  "dbList": [
+    {
+      "disable": false,
+      "aliasName": "record",
+      "db": "root:root@123@tcp(127.0.0.1:3306)/record?charset=utf8mb4&parseTime=True&loc=Local"
+    }
+  ]
+}

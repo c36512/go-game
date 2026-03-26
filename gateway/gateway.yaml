@@ -43,14 +43,14 @@ log:
   #filename: logs/app.log
 
 pprof:
-  port: 0
+  port: 6060
 
 web:
   addr : 0.0.0.0:8667
 
 game:
   enable_dispatch : true
-  keep_sit_time : 120 #离桌留座的时间（秒）
+  keep_sit_time : 300 #离桌留座的时间（秒）
 
 backends:
   - name: niuniu01

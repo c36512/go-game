@@ -1,0 +1,91 @@
+syntax = "proto2";
+
+package Agent_pb;
+
+message Agent_Proto{
+  required int32 Main_CMD = 1                  [default = 1000];//代理相关的主命令
+  required int32 AgentInfoReq_CMD = 2              [default = 101];//获取用户代理信息-请求
+  required int32 AgentInfoResp_CMD = 3              [default = 102];//获取用户代理信息-返回
+  required int32 AgentLevelListReq_CMD = 4              [default = 103];//获取代理等级列表-请求
+  required int32 AgentLevelListResp_CMD = 5              [default = 104];//获取代理等级列表-返回
+  required int32 RebateLevelReq_CMD = 6              [default = 105];//返佣等级请求
+  required int32 RebateLevelResp_CMD = 7              [default = 106];//返佣等级列表返回
+  required int32 AgentStatsReq_CMD = 8              [default = 107];//代理统计列表请求
+  required int32 AgentStatsResp_CMD = 9              [default = 108];//代理统计列表返回
+}
+message AgentInfoReq{
+  required int64 userId = 1;//用户id
+}
+
+message AgentInfoResp{
+  required int32 level = 1;                 // 代理等级，例如 1，注意：0为普通会员
+  required string levelName = 2;            // 等级名称，例如 "初级代理Lv"
+  required int32 promotionStatus = 3;       // 晋升状态，0：不可申请晋升，1：可申请晋升，2：晋升考核中
+  required float commissionBalance = 4;     // 佣金余额
+  required int32 assessmentDays = 5;        // 考核天数
+  required int32  targetDays = 6;//目标天数
+
+  required int32 currentInviteCount = 7;//当前等级邀请人数
+  required int32 targetInviteCount = 8;     // 目标邀请人数
+  required int32 currentHandCardCount = 9;//当前等级手牌数
+  required int32 targetHandCardCount = 10;//目标手牌数
+  required float currentCommission = 11;//当前等级佣金
+  required float targetCommission = 12;      // 目标佣金
+}
+message AgentLevelListReq{
+  required int64 userId = 1;//用户id
+}
+message AgentLevelListResp{
+  repeated AgentLevel list = 1;
+}
+message AgentLevel{
+  required int64 id = 1;//等级id（等级的唯一值）
+  required int32 type = 2;//代理类型：1=初级代理，2=高级代理
+  required int32 level = 3;//等级值，和type配合使用
+  required string levelName = 4;//代理等级名称
+}
+
+
+//代理统计列表
+message AgentStatsReq{
+  required int64 userId = 1;//用户id
+  optional int32 commissionDepth = 2;//分佣层级
+  optional string subUserID = 3;//子级用户的id
+  optional string subUserNickname = 4;//子级用户的昵称
+  required  int32 page = 5;//页码
+  required  int32 pageSize = 6;//每页数量
+  required  int32 sortOrder = 7;//排序方式，1：返佣由高到低，2：返佣由低到高
+}
+
+message AgentStatsResp{
+  repeated AgentStatsData list = 1;//数据列表
+  required  int64  total = 2;//总数
+  required  int32 page = 3;//页码
+  required  int32 pageSize = 4;//每页数量
+  required string totalCommission = 5;//  返佣
+  required int64 inviteCount = 6;//  人数
+  required int32 commissionRate = 7; // 佣金比例，万分比，5000代表50%
+}
+
+message AgentStatsData{
+  required int64 userId = 1;//用户id
+  required string avatarUrl = 2;//头像
+  required int32 rebateLevel = 3;//  下线层级
+  required string nickName = 4;//  昵称
+  required string tgId = 5;//  TGID
+  required string totalCommission = 6;//  返佣
+  required int64 inviteCount = 7;//  人数
+}
+
+//返佣等级列表
+message RebateLevelReq{
+  required int64 userId = 1;//用户id
+}
+message RebateLevelResp{
+  repeated RebateLevelData list = 1;//返佣等级列表
+  required int32 rebateMethod = 2;//返佣方式，1：收益总额返佣，2：收益余额返佣
+}
+message RebateLevelData{
+  required int32 level = 1;//返佣等级
+  required int32 commissionRate = 2;//佣金比例，万分比，5000代表50%
+}

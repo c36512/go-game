@@ -26,12 +26,12 @@ type BetInfo struct {
 	//下注额度
 	Bet int32
 	//输赢
-	Win float32
+	Win int32
 }
 
 type BetPlayer struct {
 	Uid      int64
-	TotalWin float32 //总输赢
+	TotalWin int32 //总输赢
 	SitBet   []*BetInfo
 }
 
@@ -147,7 +147,7 @@ type NiuNiuWinLoseInfo struct {
 	RoomID    string    `gorm:"size:64;comment:房间ID;column:RoomID"`
 	Round     int32     `gorm:"comment:牌局ID;column:Round"`
 	TotalBet  int32     `gorm:"comment:总的下注额度;column:TotalBet"`
-	TotalWin  float32   `gorm:"comment:本局总输赢;column:TotalWin"`
+	TotalWin  int32     `gorm:"comment:本局总输赢;column:TotalWin"`
 }
 
 func (NiuNiuWinLoseInfo) TableName() string {
@@ -156,14 +156,11 @@ func (NiuNiuWinLoseInfo) TableName() string {
 
 type NiuNiuRoomInfo struct {
 	ID          uint64    `gorm:"primaryKey;"`
-	Name        string    `gorm:"column:Name"`
 	RoomID      string    `gorm:"size:64;uniqueIndex:uk_room;comment:房间ID;column:RoomID"` //房间ID
 	Round       int32     `gorm:"comment:牌局ID;column:Round"`                              //当前完成了第几局
-	Status      int32     `gorm:"comment:游戏持续时间;column:Status"`                           //1未开始，2进行中，3已经结束
 	Config      string    `gorm:"comment:配置数据;column:Config"`                             // JSON 配置
 	EnterPlayer string    `gorm:"comment:进入过游戏的玩家;column:EnterPlayer"`
 	CreatedAt   time.Time `gorm:"comment:创建时间;column:CreatedAt"`
-	EndAt       time.Time `gorm:"comment:结束时间;column:EndAt"`
 }
 
 func (NiuNiuRoomInfo) TableName() string {

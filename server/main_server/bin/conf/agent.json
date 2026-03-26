@@ -1,0 +1,22 @@
+{
+  "httpPort": 8080,
+  "consulServiceMainServerAgent":
+  {
+    "serviceName": "main_server_agent_dev@abc123abc123aacc",
+    "servicePort": 50048,
+    "consulAddr": "127.0.0.1:8500",
+    "localIp": "192.168.31.86"
+  },
+  "log":{
+    "level": "debug"
+  },
+  "mysql": "root:root@123@tcp(127.0.0.1:3306)/accounts?charset=utf8mb4&parseTime=True&loc=Local",
+  "dbList": [
+    {
+      "disable": false,
+      "aliasName": "accounts",
+      "db": "root:root@123@tcp(127.0.0.1:3306)/accounts?charset=utf8mb4&parseTime=True&loc=Local"
+    }
+  ],
+  "regularMemberDisplayName": "平台会员"
+}

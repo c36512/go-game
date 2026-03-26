@@ -3,114 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WebSocket Protobuf 测试</title>
+    <title>test_protobuf.html</title>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/protobufjs/7.2.4/protobuf.min.js"></script>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
-            background: #1a1a2e;
-            color: #eee;
-            padding: 20px;
-            min-height: 100vh;
-        }
-        h1 {
-            color: #00d9ff;
-            margin-bottom: 20px;
-            font-size: 18px;
-        }
-        #log-container {
-            background: #16213e;
-            border-radius: 8px;
-            padding: 16px;
-            max-height: 80vh;
-            overflow-y: auto;
-            border: 1px solid #0f3460;
-        }
-        .log-entry {
-            padding: 8px 12px;
-            margin: 4px 0;
-            border-radius: 4px;
-            font-size: 13px;
-            line-height: 1.5;
-            word-break: break-all;
-        }
-        .log-info { background: #1e3a5f; border-left: 3px solid #00d9ff; }
-        .log-success { background: #1e3a2a; border-left: 3px solid #00ff88; }
-        .log-error { background: #3a1e1e; border-left: 3px solid #ff4757; }
-        .log-warn { background: #3a3a1e; border-left: 3px solid #ffa502; }
-        .log-send { background: #2a1e3a; border-left: 3px solid #a55eea; }
-        .log-receive { background: #1e2a3a; border-left: 3px solid #3498db; }
-        .log-data { background: #0a1628; border-left: 3px solid #2ecc71; padding: 12px; }
-        .timestamp { color: #888; margin-right: 10px; font-size: 11px; }
-        .label { 
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 3px;
-            font-size: 11px;
-            margin-right: 8px;
-            font-weight: bold;
-        }
-        .label-info { background: #00d9ff; color: #000; }
-        .label-success { background: #00ff88; color: #000; }
-        .label-error { background: #ff4757; color: #fff; }
-        .label-warn { background: #ffa502; color: #000; }
-        .label-send { background: #a55eea; color: #fff; }
-        .label-receive { background: #3498db; color: #fff; }
-        .label-data { background: #2ecc71; color: #000; }
-        pre {
-            background: #0d1b2a;
-            padding: 10px;
-            border-radius: 4px;
-            margin-top: 8px;
-            overflow-x: auto;
-            font-size: 12px;
-            color: #ffd700;
-        }
-        .key { color: #a55eea; }
-        .string { color: #2ecc71; }
-        .number { color: #e74c3c; }
-        .boolean { color: #3498db; }
-    </style>
+    <!-- <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.4/dist/protobuf.min.js"></script> -->
+
 </head>
 <body>
 
-<h1>🔌 WebSocket Protobuf 测试客户端</h1>
-<div id="log-container"></div>
-
 <script type="text/javascript">
-
-function getTimestamp() {
-    const now = new Date();
-    return now.toLocaleTimeString('zh-CN', { hour12: false }) + '.' + String(now.getMilliseconds()).padStart(3, '0');
-}
-
-function formatJSON(obj) {
-    const json = JSON.stringify(obj, null, 2);
-    return json
-        .replace(/"([^"]+)":/g, '<span class="key">"$1"</span>:')
-        .replace(/: "([^"]*)"/g, ': <span class="string">"$1"</span>')
-        .replace(/: (\d+)/g, ': <span class="number">$1</span>')
-        .replace(/: (true|false)/g, ': <span class="boolean">$1</span>');
-}
-
-function addLog(type, label, message, data = null) {
-    const container = document.getElementById('log-container');
-    const entry = document.createElement('div');
-    entry.className = `log-entry log-${type}`;
-    
-    let html = `<span class="timestamp">${getTimestamp()}</span>`;
-    html += `<span class="label label-${type}">${label}</span>`;
-    html += `<span>${message}</span>`;
-    
-    if (data !== null) {
-        html += `<pre>${formatJSON(data)}</pre>`;
-    }
-    
-    entry.innerHTML = html;
-    container.appendChild(entry);
-    container.scrollTop = container.scrollHeight;
-}
+// 引入 protobuf.js 库 (需要在HTML中通过CDN引入或者在Node.js中require)
 
 // 定义 proto 内容
 const protoContent =
@@ -122,193 +24,185 @@ message Test {
 	required string text = 1;
 }
 
+//大厅登陆请求 LogonReq_CMD
 message LogonReq 
 {
-	required int32 nUserID = 1;
+	required int32 nUserID = 1;  // 用户ID
 }
 
+//大厅登陆返回 LogonRsp_CMD
 message LogonRsp
 {
 	message UserInfo
 	{
-		 required int32  nUserID    = 2 [default = 0];
-		 required int32  nSex		= 3 [default = 0];
-		 required double nGold		= 4 [default = 0];
-		 required string sNickName  = 5 [default = ""];
-		 required string sFaceID 	= 6 [default = ""];
-		 optional int32  nVisitor   = 7;
+		 required int32  nUserID    = 2 [default = 0];	    // 用户ID
+		 required int32  nSex		= 3 [default = 0];	    // 性别
+		 required double nGold		= 4 [default = 0];	    // 金币
+		 required string sNickName  = 5 [default = ""];	    // 昵称
+		 required string sFaceID 	= 6 [default = ""];	    // 头像
+		 optional int32  nVisitor   = 7; //1是游客 2不是
 		 optional string sTime = 8;
 	}
+	//弃用了
 	 message CurrentPlaying
 	 {
-		required int32 nGameId=1;
-		required int32 nRoomId=2;
-		optional string sTableId =3;
-		optional int32 nClubId=4;
+		required int32 nGameId=1;//当前所在游戏
+		required int32 nRoomId=2;//当前所在游戏房间
+		optional string sTableId =3 ;//当前所在游戏房间 id
+		optional int32 nClubId=4; //游戏房间所在的俱乐部id 如果nClubId是一个大于0，小于1000000,就是玩家所在分组的俱乐部大厅，大于等于1000000是私人俱乐部
 	 }
-	 required int32 nResult = 1; 
-	 optional UserInfo tUserInfo =2;
-	 optional GameListNotify tGameList=3;
-	 optional CurrentPlaying tCurrentPlay=4;
-	 optional int32 nLastClubId=5;
-	 optional string tExtraConfigureInfo =6;
+	 required int32 nResult = 1   ; 		//登录结果:  0成功  1失败
+	 optional UserInfo tUserInfo =2;		//登录成功时才有
+	 optional GameListNotify tGameList=3;	//游戏列表, 登录成功时才有
+	 optional CurrentPlaying tCurrentPlay=4;	//当前所在游戏信息, 玩家当前正在某游戏中玩时才有 （弃用了）
+	 optional int32 nLastClubId=5; //上一次登录的俱乐部id 如果nLastClubId是一个大于0，小于1000000,就是玩家所在分组的俱乐部大厅，大于等于1000000是私人俱乐部
+	 optional string tExtraConfigureInfo =6;		//登录成功时才有(游戏金币显示;) cjson格式 后台配置信息
 }
 
+//游戏列表更新通知	GameListNotify_CMD
 message GameListNotify
  {
    message GameItem
    {
-	   required int32 	nGameId     	= 1 ;
-	   required int32   nGameOrder  	= 3 [default = 1];
-	   required int32   nGameStatus 	= 4 [default = 0];
-	   required string  sIconUrl    	= 5 [default = ""];
-	   required string  sGamePath   	= 6 [default = ""];
-	   required string  sVersion    	= 7 [default = ""];
-	   required string  sZipFilePath 	= 8 [default = ""];
-	   required string  sMD5FilePath    = 9 [default = ""];
-	   optional int32   nPeople=10;
+	   required int32 	nGameId     	= 1 ;       				//游戏id, 105:扎金花 113:三公 106:21点 104:百人牛牛 103:通比牛牛 ...
+	   required int32   nGameOrder  	= 3 [default = 1];  		//游戏排序的位置:1 -- 100
+	   required int32   nGameStatus 	= 4 [default = 0]; 			//游戏状态:0默认 1热门 2最新 3即将开启 4正在维护 5未开放
+	   required string  sIconUrl    	= 5 [default = ""]; 		// 图标地址
+	   required string  sGamePath   	= 6 [default = ""]; 		// 游戏路径
+	   required string  sVersion    	= 7 [default = ""]; 		// 版本号
+	   required string  sZipFilePath 	= 8 [default = ""];			// 地址
+	   required string  sMD5FilePath    = 9 [default = ""];			// 地址
+	   optional int32   nPeople=10;									// 人數
    	}
     repeated GameItem arrGameItems = 2;
-	optional int32 nErrCode = 3;
-	optional string sErrStr =4;
+	optional int32 nErrCode = 3;			//错误码,异常时有 1:Config_GameList没有配置游戏或者后台没开游戏，2：Config_Update_Package没有配置对应平台的游戏
+	optional string sErrStr =4;				//异常描述 (异常时有，例如:找不到对应的服务器) 英文描述
 }
 `;
 
-const blob = new Blob([protoContent], { type: "text/plain" });
+const blob = new Blob( [protoContent], { type: "text/plain" } );    // 创建一个 Blob 对象用于加载 proto 内容
 const protoUrl = URL.createObjectURL(blob);
 
-addLog('info', 'INIT', '正在加载 Protobuf 定义...');
-
-protobuf.load(protoUrl, function(error, root)
+protobuf.load(protoUrl, function(error, root)    // 加载 proto 文件
 {
     if (error)
     {
-        addLog('error', 'ERROR', '加载 proto 文件失败', { error: error.message });
+        console.error("My: 加载 proto 文件有错误 => ", error);
+
         return;
     }
-
-    addLog('success', 'OK', 'Protobuf 定义加载成功');
 
     var Test = root.lookupType("msg.Test");
     var LoginRequest = root.lookupType("msg.LogonReq");
     var LoginResponse = root.lookupType("msg.LogonRsp");
 
-    addLog('info', 'CONNECT', '正在连接 WebSocket 服务器...');
-    
-    const ws = new WebSocket("ws://127.0.0.1:50043");
-    ws.binaryType = "arraybuffer";
+    const ws = new WebSocket("ws://192.168.31.11:50043");    // 创建 WebSocket 连接
+    ws.binaryType = "arraybuffer";    // 或 blob
 
     var HEADER_SIZE = 10;
-    var MAIN_CMD_TEST = 1;
-    var SUB_CMD_TEST = 11;
-    var MAIN_CMD_LOGIN_REQUEST = 101;
-    var SUB_CMD_LOGIN_REQUEST = 1;
-    var MAIN_CMD_LOGIN_RESPONSE = 101;
-    var SUB_CMD_LOGIN_RESPONSE = 2;
+    var MAIN_CMD_TEST = 1;    // 直接定义业务指令，对应 Go 服务器端的 cmdConfigs[0] = {1, 11}
+		var SUB_CMD_TEST = 11;
+		var MAIN_CMD_LOGIN_REQUEST = 101;
+		var SUB_CMD_LOGIN_REQUEST = 1;
+		var MAIN_CMD_LOGIN_RESPONSE = 101;
+		var SUB_CMD_LOGIN_RESPONSE = 2;
 
-    ws.onopen = function open()
-    {
-        addLog('success', 'CONNECTED', 'WebSocket 连接成功');
+		ws.onopen = function open()
+		{
+		    console.log("My: WebSocket 已连接");
 
-        var payload = {nUserID: 16000032};
-        var error_verify = LoginRequest.verify(payload);
+		    var payload = {nUserID: 16000032};
+		    var error_verify = LoginRequest.verify(payload);
 
-        if (error_verify) {
-            addLog('error', 'ERROR', '请求验证失败', { error: error_verify });
-            return;
-        }
+		    if (error_verify) throw Error(error_verify);
 
-        const bodyBuffer = LoginRequest.encode(LoginRequest.create(payload)).finish();
-        const bodyLen = bodyBuffer.length;
-        const packetSize = HEADER_SIZE + bodyLen;
+		    const bodyBuffer = LoginRequest.encode( LoginRequest.create(payload) ).finish();    // 序列化 Protobuf body
+		    const bodyLen = bodyBuffer.length;
+		    const packetSize = HEADER_SIZE + bodyLen;
 
-        const buffer = new ArrayBuffer(packetSize);
-        const view = new DataView(buffer);
+		    const buffer = new ArrayBuffer(packetSize);    // 构建 10 字节协议头
+		    const view = new DataView(buffer);
 
-        view.setUint8(0, 1);
-        view.setUint8(1, 0);
-        view.setUint16(2, packetSize, true);
-        view.setUint16(4, MAIN_CMD_LOGIN_REQUEST, true);
-        view.setUint16(6, SUB_CMD_LOGIN_REQUEST, true);
-        view.setUint16(8, bodyLen, true);
+		    // | ver(1) | check(1) | packet_size(2) | main_cmd(2) | sub_cmd(2) | body_len(2) |
+		    view.setUint8(0, 1);                     // ver
+		    view.setUint8(1, 0);                     // check
+		    // view.setUint16(2, packetSize, false);    // packet_size（ 大端序 ）
+		    view.setUint16(2, packetSize, true);    // packet_size（ 小端序 ）
 
-        const uint8Array = new Uint8Array(buffer);
-        uint8Array.set(bodyBuffer, HEADER_SIZE);
+		    view.setUint16(4, MAIN_CMD_LOGIN_REQUEST, true);    // 发送指定的 main_cmd=1, sub_cmd=11
+		    view.setUint16(6, SUB_CMD_LOGIN_REQUEST, true);
+		    view.setUint16(8, bodyLen, true);
 
-        ws.send(buffer);
+		    const uint8Array = new Uint8Array(buffer);    // 填充 body 数据
+		    uint8Array.set(bodyBuffer, HEADER_SIZE);
 
-        addLog('send', 'SEND', `发送登录请求 main_cmd=${MAIN_CMD_LOGIN_REQUEST}, sub_cmd=${SUB_CMD_LOGIN_REQUEST}`, payload);
-    };
+		    ws.send(buffer);
 
-    ws.onmessage = (event) =>
-    {
-        const arrayBuffer = event.data;
+		    console.log(`My: 已发送, main_cmd=${MAIN_CMD_LOGIN_REQUEST}, sub_cmd=${SUB_CMD_LOGIN_REQUEST}, 总长度=${packetSize}`);
+		};
 
-        if (arrayBuffer.byteLength < HEADER_SIZE)
-        {
-            addLog('error', 'ERROR', '收到的数据长度不足协议头');
-            return;
-        }
+		ws.onmessage = (event) =>
+		{
+		    const arrayBuffer = event.data;
 
-        const view = new DataView(arrayBuffer);
-        const main_cmd = view.getUint16(4, true);
-        const sub_cmd = view.getUint16(6, true);
-        const bodyLen = view.getUint16(8, true);
+		    if (arrayBuffer.byteLength < HEADER_SIZE)
+		    {
+		        console.error("My: 收到的数据长度不足协议头");
 
-        addLog('receive', 'RECEIVE', `收到响应 main_cmd=${main_cmd}, sub_cmd=${sub_cmd}, body_len=${bodyLen}`);
+		        return;
+		    }
 
-        const bodyUint8 = new Uint8Array(arrayBuffer, HEADER_SIZE, bodyLen);
+		    const view = new DataView(arrayBuffer);
 
-        if (main_cmd === MAIN_CMD_LOGIN_RESPONSE && sub_cmd === SUB_CMD_LOGIN_RESPONSE)
-        {
-            try
-            {
-                const message = LoginResponse.decode(bodyUint8);
-                const messageObj = LoginResponse.toObject(message, { 
-                    longs: Number,
-                    enums: String,
-                    defaults: true 
-                });
+		    // const main_cmd = view.getUint16(4, false);    // 解析协议头，大端序
+		    const main_cmd = view.getUint16(4, true);    // 解析协议头，小端序
+		    const sub_cmd = view.getUint16(6, true);
+		    const bodyLen = view.getUint16(8, true);
 
-                addLog('data', 'DATA', '登录响应数据', messageObj);
-                
-                // 单独显示游戏列表
-                if (messageObj.tGameList && messageObj.tGameList.arrGameItems) {
-                    addLog('data', 'GAMES', `游戏列表 (${messageObj.tGameList.arrGameItems.length} 个)`, 
-                        messageObj.tGameList.arrGameItems);
-                }
-            }
-            catch (e)
-            {
-                addLog('error', 'ERROR', '解码失败', { error: e.message });
-            }
-        }
-        else if (main_cmd === MAIN_CMD_TEST && sub_cmd === SUB_CMD_TEST)
-        {
-            try
-            {
-                const message = Test.decode(bodyUint8);
-                addLog('data', 'DATA', 'Test 消息', Test.toObject(message));
-            }
-            catch (e)
-            {
-                addLog('error', 'ERROR', '解码失败', { error: e.message });
-            }
-        }
-        else
-        {
-            addLog('warn', 'UNKNOWN', `未知指令 ${main_cmd}-${sub_cmd}`);
-        }
-    };
+		    console.log(`My: 收到包, main_cmd=${main_cmd}, sub_cmd=${sub_cmd}, body_len=${bodyLen}`);
+
+		    const bodyUint8 = new Uint8Array(arrayBuffer, HEADER_SIZE, bodyLen);    // 只读 body 长度的部分
+
+		    if (main_cmd === MAIN_CMD_LOGIN_RESPONSE && sub_cmd === SUB_CMD_LOGIN_RESPONSE)    // 根据指令匹配解码
+		    {
+		        try
+		        {
+		            const message = LoginResponse.decode(bodyUint8);
+
+		            console.log("My: 解码已成功，message => ", message);
+		        }
+		        catch (e)
+		        {
+		            console.error("My: 解码有错误，e.message => ", e.message);
+		        }
+		    }
+		    else if (main_cmd === MAIN_CMD_TEST && sub_cmd === SUB_CMD_TEST)    // 根据指令匹配解码
+		    {
+		        try
+		        {
+		            const message = Test.decode(bodyUint8);
+
+		            console.log("My: 解码已成功，message => ", message);
+		        }
+		        catch (e)
+		        {
+		            console.error("My: 解码有错误，e.message => ", e.message);
+		        }
+		    }
+		    else
+		    {
+		        console.warn(`My: 未知的指令对 => ${main_cmd}-${sub_cmd}`);
+		    }
+		};
 
     ws.onerror = function error(err)
     {
-        addLog('error', 'ERROR', 'WebSocket 连接错误');
+        console.error("My: WebSocket 错误，err => ", err);
     };
 
     ws.onclose = function close()
     {
-        addLog('warn', 'CLOSED', 'WebSocket 连接已关闭');
+        console.log("My: WebSocket 连接已关闭");
     };
 });
 </script>

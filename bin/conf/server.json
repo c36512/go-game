@@ -1,37 +1,91 @@
 {
-	"LogLevel": "debug",
-	"LogPath": "",
-	"TCPAddr": "127.0.0.1:3653",
-	"WSAddr": "192.168.31.11:50043",
-	"MaxConnNum": 20000,
-	"ConsolePort": 3333,
-	"HttpPort": "8080",
-	"LocalHost": "127.0.0.1",
-	"TexasPokerModuleIsRun": true,
-	"HttpModuleIsRun": false,
-	
-	"MySql":
-	{
-        "Host": "192.168.31.11",
-	    "Port": 3306,
-	    "Username": "root",
-	    "Password": "123123",
-	    "Database": "djh_accountsdb"
-	},
+    "Master":{
+        "Enable":false,
+        "MasterType":"Master",
+        "WebRoot":"//Users/o/work/go/NewGameServer/bin/console",
+        "WebHost":"0.0.0.0:8686",
+        "SSH":[
 
-	"Redis":
-	{
-        "Address": "192.168.31.11:6379",
-	    "Password": "123123",
-	    "Database": 15
-	},
+        ],
+        "Process":[
 
-	"ConsulServiceMainServer":
-	{	
-	    "ServiceName": "main_server@abc123abc123aacc",
-	    "ServicePort": 50043,
-		"Address": "127.0.0.1:8500"
+        ]
+    },
+	"Module":{
+        "Gate":[
+                {
+                    "Id":"Gate001",
+                    "ProcessID":"development",
+                    "Settings":{
+                        "WSAddr":      	 ":3653",
+                        "TCPAddr":     	 ":3563",
+                        "MaxMsgLen":     4096,
+                        "HTTPTimeout":   10,
+                        "MaxConnNum" :   20000,
+                        "Tls"        :   false,
+                        "CertFile"       :   "/opt/go/mqantserver/sslkey/h5link.pem",
+                        "KeyFile"        :   "/opt/go/mqantserver/sslkey/h5link.key",
+                        "MinHBStorage"  :   60,
+                        "Redis": {
+                          "host": "127.0.0.1",
+                          "port": "6379",
+                          "password": "redispassword",
+                          "db": 0
+                        }
+                    }
+                }
+            ],
+        "Master":[
+                        {
+                            "Id":"Master001",
+                            "ProcessID":"development"
+                        }
+                ],
+        "Login":[
+                {
+                    "Id":"Login001",
+                    "ProcessID":"development",
+                    "Settings":{
+                        "Database": {
+                          "driver": "mysql",
+                          "dsn": "root:123456@tcp(192.168.31.90:3306)/DJH_AccountsDB?charset=utf8mb4&parseTime=True&loc=Local",
+                          "max_idle_conns": 100,
+                          "max_open_conns": 500,
+                          "max_lifetime": "3600s"
+                        },
+                        "Redis": {
+                          "host": "127.0.0.1",
+                          "port": "6379",
+                          "password": "redispassword",
+                          "db": 0
+                        },
+                        "passSecret": "kj*80BW97.rveH)#jtWD=pddFzpi",
+                        "sVersionFile": "2024-12-20-1_0_29.19.12",
+                        "TelegramBotToken": "8544338325:AAH6nbLP6L_qDK4oABFIel-Sfyag_QTRBsE",
+                        "jwtSecret": "kj*80BW97.rveH)#jtWD=pddFzpi"
+                    }
+                }
+        ],
+        "Webapp":[
+                        {
+                            "Id":"Webapp001",
+                            "ProcessID":"development",
+                            "Settings":{
+                                "StaticPath":"/Users/o/work/go/NewGameServer/bin",
+                                "HttpPort": "8080"
+                            }
+                        }
+                ]
 	},
-
-	"NatsServer": "nats://127.0.0.1:4222"
+	"Mqtt":{
+        "WirteLoopChanNum": 10,
+        "ReadPackLoop": 1,
+        "ReadTimeout": 600,
+        "WriteTimeout": 300
+	},
+    "Rpc":{
+        "MaxCoroutine":10000,
+        "RpcExpired": 1,
+        "LogSuccess":false
+    }
 }

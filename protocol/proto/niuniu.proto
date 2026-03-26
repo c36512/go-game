@@ -41,10 +41,6 @@ enum MsgID {
   SIT_REQ = 20;
   SIT_RSP = 21;
   SIT_BRO = 22;
-  //离桌留座
-  KEEP_SIT_REQ = 27;
-  KEEP_SIT_RSP = 28;
-  KEEP_SIT_BRO = 29;
   //准备
   READY_REQ = 30;
   READY_RSP = 31;
@@ -74,8 +70,6 @@ enum MsgID {
   SETTLEMENT_BRO = 90;
 	CARD_DISPATCH_REQ = 91;
 	CARD_DISPATCH_RSP = 92;
-  HEARTBEAT_REQ = 93;
-  HEARTBEAT_RSP = 94;
 
   //本局开始
   NEXTROUND_BRO = 100;
@@ -113,8 +107,6 @@ enum GameStage {
   STAGE_SETTLEMENT = 8;
   //本局开始
   STAGE_NEXT_ROUND = 9;
-  //解散中
-  STAGE_DISMISS = 10;
 }
 
 //牌、牌型
@@ -182,7 +174,7 @@ message PlayerInfo {
   //下注额度
   int32 bet = 1;
   //金币总数
-  float gold = 2;
+  int32 gold = 2;
   //座位编号 1-N，如果 sit 为0，表示为旁观玩家
   int32 sit = 3;
   string nickname = 4;
@@ -192,9 +184,6 @@ message PlayerInfo {
   repeated Card cards = 7;
   bool is_online = 8;
   int64 uid = 9;
-  HandResult hand_result = 10;
-  //离桌留座剩余时间，-1表示没有离桌留座
-  int32 keep_sit_remain = 11;
 }
 
 message GameConfig {
@@ -221,7 +210,6 @@ message GameConfig {
   //屏蔽的ip列表
   repeated string ban_ips = 11;
   //牛的倍数，0无牛，1牛1-牛6,2牛7-牛8,3牛9,4炸弹，5牛牛、五花牛、五小牛
-  //弃用，这个客户端不能设置
   repeated float multiple = 12;
   //轮庄局数
   int32 max_turn_round = 13;
@@ -239,8 +227,6 @@ message GameConfig {
   repeated int32 bets = 19;
   //座位数
   int32 max_sit = 20;
-  //房间时长（分钟）
-  int32 room_last = 21;
 }
 
 message CreateRoomReq {
@@ -251,7 +237,6 @@ message CreateRoomReq {
 message CreateRoomRsp {
   //1房间已存在，2创建房间失败
   int32 result = 1;
-  string room_id = 2;
 }
 
 message DeleteRoomReq {
@@ -280,7 +265,7 @@ message JoinReq {
 }
 
 message JoinRsp {
-  //1房间人数已满,2房间不存在或者已经解散
+  //1房间人数已满
   int32 result = 1;
   GameStage stage = 2;
   //玩家列表
@@ -293,14 +278,10 @@ message JoinRsp {
   int32 bet_high_mark = 6;
   //没有下注闲家的限红
   int32 not_bet_high_mark = 7;
-  //当前阶段剩余的时间（秒）
-  int32 stage_remain = 8;
+  //当前阶段剩余的时间（unix毫秒）
+  int64 stage_remain = 8;
   //庄家
   int64 banker = 9;
-  //结算信息
-  repeated SettleInfo settle_info = 10;
-  //玩家是否中途站起
-  bool is_mid_stand = 11;
 }
 
 message JoinBro {
@@ -309,7 +290,7 @@ message JoinBro {
 
 //玩家离开房间
 message LeaveReq {
-  //0表示离开房间
+  //0表示离开桌子，1表示离桌留座
   int32 status = 1;
 }
 
@@ -322,6 +303,7 @@ message LeaveBro {
   //0表示主动离开，如果是游戏中，玩家不会从牌桌移除）；
   //1表示掉线；
   //2表示已经从排桌移除（比如玩家离线两分钟或者离开后被清除）；
+  //3表示离桌留座
   int32 status = 2;
 }
 
@@ -330,33 +312,19 @@ message SitReq {
   //如果是0表示站起来
   int32 sit = 1;
 }
+
 message SitRsp {
-  //1已经坐下了，2金币不够，3座位有人了,4已经站起来了
+  //1已经坐下了，2金币不够，3座位有人了
   int32 result = 1;
-  //1游戏中中途站起，用于显示再次坐下按钮
-  int32 status = 2;
 }
+
 message SitBro {
   //多个玩家站起，只有在 sit为0会有多个玩家
   repeated int64 uid = 1;
   //如果是0表示站起来
   int32 sit = 2;
-  //站起原因：0自己操作，1金币不满足坐下条件，2所有玩家都不符合当庄条件,3中途站起i回合开始时被动站起
+  //站起原因：0自己操作，1金币不满足坐下条件，2所有玩家都不符合当庄条件
   int32 reason = 3;
-}
-
-//离桌留座
-message KeepSitReq {
-  //true 站起， false 坐下
-  bool is_stand = 1;
-}
-message KeepSitRsp {
-  int32 result = 1;
-}
-message KeepSitBro {
-  int64 uid = 1;
-  //剩余时间(秒),-1表示取消
-  int32 time_remain = 2;
 }
 
 //准备
@@ -383,7 +351,7 @@ message BetRsp {
   //1玩家不存在，2不是下注阶段
   //3外围玩家不能下注，4闲家只能下注自己的位置
   //5该座位没有闲家，6庄家不能下注，7下注限红
-  //8下注额不对，9金币不足，10不能给庄家下注
+  //8下注额不对，9金币不足
   int32 result = 1;
 }
 
@@ -399,7 +367,7 @@ message BetInfo {
   //下注的玩家ID
   int64 uid = 4;
   //下注玩家的剩余金币
-  float gold = 6;
+  int32 gold = 6;
 }
 
 message BetBro {
@@ -455,7 +423,7 @@ message PeekReq {
 
 message PeekRsp {
   //1玩家不存在，2不是看牌阶段
-  //3没有下注,4座位上没有玩家入座
+  //3没有下注
   int32 result = 1;
   HandResult hand_result = 2;
 }
@@ -484,13 +452,13 @@ message ShowBro {
 //结算广播
 message SettleInfo {
   int64 uid = 1;
-  float win_gold = 2;
+  int32 win_gold = 2;
   //如果 hand_result 为空或者未初始化，表示没有手牌（外围或者本局开始后才坐下）
   HandResult hand_result = 3;
   //true 手上筹码不足，没有获得全额赔付
   bool actual_win = 4;
   //手上剩余金币
-  float gold = 5;
+  int32 gold = 5;
 }
 
 message SettlementBro {
@@ -524,12 +492,4 @@ message CardDispatchReq {
 
 message CardDispatchRsp {
 	int32 result = 1;
-}
-
-message HeartBeatReq {
-
-}
-
-message HeartBeatRsp {
-  
 }

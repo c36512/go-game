@@ -15,7 +15,7 @@ package niuniu
 
 import (
 	"encoding/json"
-	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -23,9 +23,9 @@ import (
 	"github.com/liangdas/mqantserver/internal/logger"
 	"github.com/liangdas/mqantserver/internal/model"
 	"github.com/liangdas/mqantserver/protocol/pb"
-	"github.com/liangdas/mqantserver/utils"
 	"github.com/spf13/viper"
 	"google.golang.org/protobuf/proto"
+	"gorm.io/gorm/clause"
 )
 
 var roomMgr *RoomManager
@@ -75,18 +75,20 @@ func (mgr *RoomManager) dispatchCard(pkt *network.SessionPacket) {
 	if e != nil {
 		return
 	}
+	mgr.lock.Lock()
+	defer mgr.lock.Unlock()
 
 	rsp := &pb.CardDispatchRsp{
 		Result: 0,
 	}
 	for {
-		room := mgr.GetRoomByID(req.RoomId)
+		room := mgr.GetRoomByID(req.RoomId, nil)
 		if room == nil {
 			rsp.Result = 1
 			break
 		}
 
-		room.dispatchCard = proto.Clone(&req).(*pb.CardDispatchReq)
+		room.dispatchCard = &req
 		break
 	}
 
@@ -104,69 +106,42 @@ func (mgr *RoomManager) create(pkt *network.SessionPacket) {
 	rsp := &pb.CreateRoomRsp{
 		Result: 0,
 	}
-
 	for {
-		if req.RoomId == "" {
-			req.RoomId = utils.RandUpperAlphaNum(10)
-			if req.RoomId == "" {
-				continue
-			}
+		mgr.lock.Lock()
+		defer mgr.lock.Unlock()
+
+		room := mgr.GetRoomByID(req.RoomId, req.Config)
+		if room != nil {
+			rsp.Result = 1
+			break
 		}
 
-		if req.Config.RoomLast == 0 {
-			req.Config.RoomLast = 60
-		}
-
-		db := NiuNiuDB.Model(&model.NiuNiuRoomInfo{}).Debug()
-		roomInfo := &model.NiuNiuRoomInfo{
-			RoomID:    req.RoomId,
-			Round:     0,
-			Config:    protoToJson(req.Config),
-			CreatedAt: time.Now(),
-			Status:    ROOM_STATUS_STOP,
-			EndAt:     time.Now().Add(time.Duration(req.Config.RoomLast) * time.Hour),
-		}
-
-		err := db.Create(roomInfo).Error
-		if err != nil {
-			if req.RoomId != "" {
-				rsp.Result = 1
-				break
-			}
-			continue
-		}
-
-		_, e := mgr.CreateNiuNiuRoom(req.RoomId, req.Config)
+		room, e = mgr.CreateNiuNiuRoom(req.RoomId, req.Config)
 		if e != nil {
 			logger.Errorf("CreateNiuNiuRoom Failed, err=%v", e)
 			rsp.Result = 2
 			break
 		}
-
-		rsp.RoomId = req.RoomId
 		break
 	}
-
 	data, e := proto.Marshal(rsp)
 	pkt.Session.Send(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_CREATE_ROOM_RSP), data)
 }
 
 func (mgr *RoomManager) join(pkt *network.SessionPacket) {
+	mgr.lock.Lock()
+	defer mgr.lock.Unlock()
+
 	var req pb.JoinReq
 	e := proto.Unmarshal(pkt.Body, &req)
 	if e != nil {
 		return
 	}
 
-	rsp := &pb.JoinRsp{}
-	room := mgr.GetRoomByID(req.RoomId)
+	room := mgr.GetRoomByID(req.RoomId, nil)
 	if room == nil {
-		rsp.Result = 2
-		body, _ := proto.Marshal(rsp)
-		pkt.Session.Send(uint16(pb.ModuleID_MODULE_NIUNIU), uint16(pb.MsgID_JOIN_RSP), body)
 		return
 	}
-
 	room.PutNetMsg(pkt)
 
 	pkt.Session.CloseCallback = func() {
@@ -174,40 +149,29 @@ func (mgr *RoomManager) join(pkt *network.SessionPacket) {
 	}
 }
 
-func (mgr *RoomManager) GetRoomByID(roomId string) *NiuNiuRoom {
-	mgr.lock.RLock()
+func (mgr *RoomManager) GetRoomByID(roomId string, config *pb.GameConfig) *NiuNiuRoom {
 	if table, ok := mgr.rooms[roomId]; ok {
-		mgr.lock.RUnlock()
 		return table
 	}
-	mgr.lock.RUnlock()
 
 	roomInfo := model.NiuNiuRoomInfo{}
 	db := NiuNiuDB.Model(&model.NiuNiuRoomInfo{}).Debug()
 	db = db.Where("RoomID = ?", roomId)
 	err := db.Scan(&roomInfo).Error
-	if err != nil {
+	if err != nil || roomInfo.RoomID != roomId {
 		return nil
 	}
-
-	if roomInfo.Status == ROOM_STATUS_DISMISS {
-		return nil
-	}
-
-	config := &pb.GameConfig{}
-	jsonToProto([]byte(roomInfo.Config), config)
-	if time.Now().After(roomInfo.CreatedAt.Add(time.Hour * time.Duration(config.RoomLast))) {
-		return nil
-	}
-
-	room, err := mgr.CreateNiuNiuRoom(roomId, config)
-	if err != nil {
-		return nil
-	}
-	room.round = roomInfo.Round
 
 	enterPlayer := make([]int64, 0)
 	json.Unmarshal([]byte(roomInfo.EnterPlayer), &enterPlayer)
+
+	if config == nil {
+		config = &pb.GameConfig{}
+		jsonToProto([]byte(roomInfo.Config), config)
+	}
+	room, err := mgr.CreateNiuNiuRoom(roomId, config)
+	room.round = roomInfo.Round
+
 	for _, uid := range enterPlayer {
 		room.enterPlayer[uid] = struct{}{}
 	}
@@ -215,26 +179,29 @@ func (mgr *RoomManager) GetRoomByID(roomId string) *NiuNiuRoom {
 }
 
 func (mgr *RoomManager) CreateNiuNiuRoom(roomID string, config *pb.GameConfig) (*NiuNiuRoom, error) {
-	mgr.lock.Lock()
-	defer mgr.lock.Unlock()
-	if _, ok := mgr.rooms[roomID]; ok {
-		return nil, errors.New("fail create table")
+	db := NiuNiuDB.Model(&model.NiuNiuRoomInfo{}).Debug()
+	roomInfo := &model.NiuNiuRoomInfo{
+		RoomID:    roomID,
+		Round:     0,
+		Config:    protoToJson(config),
+		CreatedAt: time.Now(),
+	}
+
+	err := db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "RoomID"}},
+		DoNothing: true,
+	}).Create(roomInfo).Error
+	if err != nil {
+		return nil, err
 	}
 
 	//没有找到已创建的空房间,新创建一个
 	room := NewNiuNiuRoom(roomID)
-	if room == nil {
-		return nil, errors.New("fail create table")
-	}
 	room.config = config
 	mgr.rooms[roomID] = room
+	if room == nil {
+		return nil, fmt.Errorf("fail create table")
+	}
 	room.Start()
 	return room, nil
-}
-
-func (mgr *RoomManager) dismiss(roomID string) {
-	mgr.lock.Lock()
-	defer mgr.lock.Unlock()
-
-	delete(mgr.rooms, roomID)
 }

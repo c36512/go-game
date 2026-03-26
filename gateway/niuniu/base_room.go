@@ -15,7 +15,6 @@ package niuniu
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 	"time"
 
@@ -29,12 +28,11 @@ import (
 type DelayCallInfo struct {
 	cb       func()
 	deadline time.Time
-	tag      string
 }
 
 type BaseRoom struct {
 	functions   map[string]interface{}
-	session     map[int64]*network.ClientSession
+	session     map[string]*network.ClientSession
 	stoped      bool
 	MsgChan     chan func()
 	NetPktChan  chan *network.SessionPacket
@@ -61,20 +59,13 @@ func (r *BaseRoom) PutNetMsg(pkt *network.SessionPacket) {
 	r.NetPktChan <- pkt
 }
 
-func (r *BaseRoom) DelDelayCall(tag string) {
-	r.DelayCalls = slices.DeleteFunc(r.DelayCalls, func(info *DelayCallInfo) bool {
-		return info.tag == tag
-	})
-}
-
-func (r *BaseRoom) AddDelayCall(tag string, d time.Duration, cb func()) {
+func (r *BaseRoom) AddDelayCall(d time.Duration, cb func()) {
 	r.DelayCalls = append(r.DelayCalls, &DelayCallInfo{
 		cb:       cb,
 		deadline: time.Now().Add(d),
-		tag:      tag,
 	})
 	sort.Slice(r.DelayCalls, func(i, j int) bool {
-		return r.DelayCalls[i].deadline.After(r.DelayCalls[j].deadline)
+		return r.DelayCalls[i].deadline.After(r.DelayCalls[i].deadline)
 	})
 }
 
@@ -88,7 +79,7 @@ func (r *BaseRoom) PutFunc(f func()) error {
 	return nil
 }
 
-func (r *BaseRoom) sendMsgTo(rid int64, topic string, subCmd pb.MsgID, msg proto.Message) error {
+func (r *BaseRoom) sendMsgTo(rid string, topic string, subCmd pb.MsgID, msg proto.Message) error {
 	body, err := proto.Marshal(msg)
 	if err != nil {
 		return err
@@ -106,7 +97,7 @@ func (r *BaseRoom) sendMsgTo(rid int64, topic string, subCmd pb.MsgID, msg proto
 	return nil
 }
 
-func (r *BaseRoom) sendMsgExcept(rid int64, topic string, subCmd pb.MsgID, msg proto.Message) error {
+func (r *BaseRoom) sendMsgExcept(rid string, topic string, subCmd pb.MsgID, msg proto.Message) error {
 	body, err := proto.Marshal(msg)
 	if err != nil {
 		return err

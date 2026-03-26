@@ -1,0 +1,35 @@
+{
+	"LogLevel": "debug",
+	"LogPath": "",
+	"TCPAddr": "127.0.0.1:3654",
+	"WSAddr": "192.168.31.86:50044",
+	"MaxConnNum": 20000,
+	"ConsolePort": 3334,
+	"HttpPort": "8080",
+	"LocalHost": "127.0.0.1",
+	
+	"MySql":
+	{
+        "Host": "192.168.31.86",
+	    "Port": 3306,
+	    "Username": "root",
+	    "Password": "root@123",
+	    "Database": "accounts"
+	},
+
+	"Redis":
+	{
+        "Address": "192.168.31.86:6379",
+	    "Password": "123456",
+	    "Database": 15
+	},
+
+	"ConsulServiceMainServer":
+	{	
+	    "ServiceName": "main_server@abc123abc123aacc",
+	    "ServicePort": 50044,
+		"Address": "127.0.0.1:8500"
+	},
+
+	"NatsServer": "nats://127.0.0.1:4222"
+}

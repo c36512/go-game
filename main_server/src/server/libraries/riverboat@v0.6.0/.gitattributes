@@ -1,2 +1,0 @@
-*.go                        licensefile=.githooks/license-maintainer/LICENSE-doubleslash
-eval/matched_card_hashes.go !licensefile

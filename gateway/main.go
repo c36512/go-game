@@ -7,7 +7,7 @@ import (
 	"runtime"
 
 	"github.com/liangdas/mqantserver/gateway/network"
-	"github.com/liangdas/mqantserver/gateway/niuniu"
+	niuniu "github.com/liangdas/mqantserver/gateway/niuniu"
 	"github.com/liangdas/mqantserver/gateway/router"
 	"github.com/liangdas/mqantserver/internal/config"
 	"github.com/liangdas/mqantserver/internal/logger"
@@ -47,6 +47,8 @@ func main() {
 	network.RegisterDispatcher(router.Dispatch)
 
 	niuniu.OnInit()
+
+	//router.InitBackends()
 
 	// HTTP Server
 	mux := http.NewServeMux()
